@@ -3,15 +3,18 @@ import { Outlet, NavLink } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
+import Banner from '@/components/Banner';
 import { useStation } from '@/context/StationContext';
+import { usePwa } from '@/hooks/usePwa';
 import { MOBILE_NAV_ITEMS, MORE_SECTION_ROUTES } from '@/config/navigation';
 import { useViewTransitionNav } from '@/hooks/useViewTransitionNav';
 import { TEXTOS } from '@/i18n/textos.es';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 export default function MainLayout() {
   const { location, handleNavTransition } = useViewTransitionNav();
   const { demoState, exitDemo } = useStation();
+  const { needRefresh, applyAppUpdate } = usePwa();
   const isMoreActive = MORE_SECTION_ROUTES.includes(location.pathname);
 
   return (
@@ -49,6 +52,18 @@ export default function MainLayout() {
           )}
 
           <Header />
+
+          {needRefresh && (
+            <Banner
+              fullWidthBar
+              variant="info"
+              icon={RefreshCw}
+              message="Hay una versión nueva de Qasa"
+              actionLabel={TEXTOS.acciones.actualizar}
+              actionIcon={RefreshCw}
+              onAction={applyAppUpdate}
+            />
+          )}
         </div>
 
         <main id="main-content" tabIndex={-1} className="flex-1 bg-bg pb-24 md:pb-8 qw-main-view focus:outline-none">

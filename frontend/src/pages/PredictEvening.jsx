@@ -136,6 +136,8 @@ export default function PredictEvening() {
 
           if (savedDawn) {
             const entry = mapHistoryItemToEntry(savedDawn, { isYesterday: true });
+            saveCachedTodayPrediction(zoneId, entry);
+            saveCachedTodayPrediction('_latest', entry);
             setDawnEntry(entry);
             setPredictionEntry(entry);
             setLoading(false);

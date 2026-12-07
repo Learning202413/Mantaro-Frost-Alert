@@ -1,1 +1,3 @@
-/* /index.html 200
+# Cloudflare Pages enruta automáticamente las rutas SPA a /index.html cuando no existe un /404.html en la raíz,
+# y sirve primero archivos estáticos reales (/sw.js, /manifest.webmanifest, /.well-known/*, /descargas/*).
+# Se evita "/* /index.html 200" porque Cloudflare lo ignora por bucle infinito y se mantienen 404.html propios en /descargas/ y /.well-known/.
