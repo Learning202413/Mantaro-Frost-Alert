@@ -105,13 +105,7 @@ html[data-theme="dark"] [data-tile-layer="topo"] .leaflet-tile-pane {
 }
 
 .leaflet-container .leaflet-popup-content-wrapper,
-.leaflet-container .leaflet-popup-tip {
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: none;
-}
-
+.leaflet-container .leaflet-popup-tip,
 .leaflet-container .leaflet-tooltip {
   background-color: var(--color-surface);
   color: var(--color-text);

@@ -5,8 +5,8 @@
 const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || 'https://heladas-api.astrazynk.pp.ua').replace(/\/+$/, '');
 const VPS_URL = (import.meta.env.VITE_VPS_URL || 'https://heladas-api.astrazynk.pp.ua').replace(/\/+$/, '');
 
-export async function predictViaVpsOnly(parsedBody) {
-  const vpsPayload = {
+function buildVpsPredictPayload(parsedBody) {
+  return {
     TT_18: Number(parsedBody.airTemp18),
     HR_18: Number(parsedBody.relativeHumidity18),
     PP_18: parsedBody.pressure18 ? Number(parsedBody.pressure18) : undefined,
@@ -15,6 +15,25 @@ export async function predictViaVpsOnly(parsedBody) {
     T_min_today: parsedBody.minTempToday ? Number(parsedBody.minTempToday) : undefined,
     date: parsedBody.date || new Date().toISOString().split('T')[0]
   };
+}
+
+function mapVpsPredictionResponse(vpsData, extra = {}) {
+  return {
+    cutoffDate: vpsData.cutoff_date,
+    targetDate: vpsData.target_date,
+    predictedTminC: vpsData.predicted_tmin_c,
+    baseRidgeC: vpsData.base_ridge_c,
+    residualRfC: vpsData.residual_rf_c,
+    alertLevel: vpsData.alert_level,
+    thresholdsC: vpsData.thresholds_c,
+    coverage: vpsData.coverage,
+    createdAt: new Date().toISOString(),
+    ...extra
+  };
+}
+
+export async function predictViaVpsOnly(parsedBody) {
+  const vpsPayload = buildVpsPredictPayload(parsedBody);
 
   const vpsRes = await fetch(`${VPS_URL}/api/v1/predict`, {
     method: 'POST',
@@ -27,19 +46,10 @@ export async function predictViaVpsOnly(parsedBody) {
   }
 
   const vpsData = await vpsRes.json();
-  return {
+  return mapVpsPredictionResponse(vpsData, {
     id: null,
-    isDemo: true,
-    cutoffDate: vpsData.cutoff_date,
-    targetDate: vpsData.target_date,
-    predictedTminC: vpsData.predicted_tmin_c,
-    baseRidgeC: vpsData.base_ridge_c,
-    residualRfC: vpsData.residual_rf_c,
-    alertLevel: vpsData.alert_level,
-    thresholdsC: vpsData.thresholds_c,
-    coverage: vpsData.coverage,
-    createdAt: new Date().toISOString()
-  };
+    isDemo: true
+  });
 }
 
 export async function request(endpoint, options = {}) {
@@ -79,15 +89,7 @@ export async function request(endpoint, options = {}) {
   if (isPostPrediction) {
     try {
       const parsedBody = typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
-      const vpsPayload = {
-        TT_18: Number(parsedBody.airTemp18),
-        HR_18: Number(parsedBody.relativeHumidity18),
-        PP_18: parsedBody.pressure18 ? Number(parsedBody.pressure18) : undefined,
-        FF_18: parsedBody.windSpeed18 ? Number(parsedBody.windSpeed18) : undefined,
-        DD_18: parsedBody.windDirection18 ? Number(parsedBody.windDirection18) : undefined,
-        T_min_today: parsedBody.minTempToday ? Number(parsedBody.minTempToday) : undefined,
-        date: parsedBody.date || new Date().toISOString().split('T')[0]
-      };
+      const vpsPayload = buildVpsPredictPayload(parsedBody);
 
       const vpsRes = await fetch(`${VPS_URL}/api/v1/predict`, {
         method: 'POST',
@@ -97,25 +99,16 @@ export async function request(endpoint, options = {}) {
 
       if (vpsRes.ok) {
         const vpsData = await vpsRes.json();
-        return {
+        return mapVpsPredictionResponse(vpsData, {
           id: Date.now(),
-          cutoffDate: vpsData.cutoff_date,
-          targetDate: vpsData.target_date,
-          predictedTminC: vpsData.predicted_tmin_c,
-          baseRidgeC: vpsData.base_ridge_c,
-          residualRfC: vpsData.residual_rf_c,
-          alertLevel: vpsData.alert_level,
-          thresholdsC: vpsData.thresholds_c,
-          coverage: vpsData.coverage,
           agronomicRecommendations: [
             vpsData.alert_level === 'RED'
               ? 'ALERTA CRÍTICA: Se pronostica helada severa (<= 1.0 °C). Iniciar riego por aspersión continuo.'
               : vpsData.alert_level === 'YELLOW'
               ? 'ALERTA TEMPRANA: Probable escarcha agronómica (<= 2.0 °C). Monitorear suelo.'
               : 'CONDICIÓN FAVORABLE: Sin riesgo de helada (> 2.0 °C).'
-          ],
-          createdAt: new Date().toISOString()
-        };
+          ]
+        });
       }
     } catch (vpsErr) {
       console.error('[API] Direct VPS fallback also failed:', vpsErr);

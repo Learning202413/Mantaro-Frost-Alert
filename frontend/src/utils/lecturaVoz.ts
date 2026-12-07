@@ -59,7 +59,7 @@ const CENTENAS = [
   'novecientos'
 ];
 
-export function enteroAPalabrasEs(n: number): string {
+function enteroAPalabrasEs(n: number): string {
   const num = Math.trunc(Math.abs(n));
   if (!Number.isFinite(num)) return '';
   if (num < 30) return UNIDADES[num];
@@ -87,7 +87,7 @@ export function enteroAPalabrasEs(n: number): string {
  * Convierte un número decimal o negativo a palabras naturales en español.
  * Ej: "8.9" -> "ocho punto nueve", "−1.5" -> "menos uno punto cinco".
  */
-export function numeroAPalabrasEs(valor: number | string): string {
+function numeroAPalabrasEs(valor: number | string): string {
   const cleaned = String(valor)
     .trim()
     .replace(/\u2212/g, '-')
@@ -122,7 +122,7 @@ export function numeroAPalabrasEs(valor: number | string): string {
   return `${prefix}${intWords} punto ${decWords}`;
 }
 
-export function temperaturaAHablado(valor: number | string): string {
+function temperaturaAHablado(valor: number | string): string {
   const cleaned = String(valor).trim().replace(/\u2212/g, '-');
   const num = Number(cleaned);
   if (!Number.isFinite(num)) return String(valor);
@@ -132,7 +132,7 @@ export function temperaturaAHablado(valor: number | string): string {
   return `${numeroAPalabrasEs(cleaned)} grados`;
 }
 
-export function velocidadVientoAHablado(valor: number | string): string {
+function velocidadVientoAHablado(valor: number | string): string {
   const cleaned = String(valor).trim().replace(/\u2212/g, '-');
   const num = Number(cleaned);
   if (!Number.isFinite(num)) return String(valor);
@@ -142,14 +142,14 @@ export function velocidadVientoAHablado(valor: number | string): string {
   return `${numeroAPalabrasEs(cleaned)} metros por segundo`;
 }
 
-export function porcentajeAHablado(valor: number | string): string {
+function porcentajeAHablado(valor: number | string): string {
   return `${numeroAPalabrasEs(valor)} por ciento`;
 }
 
 /**
  * Convierte horas 12h (ej. "5:30 a. m.", "6:00 p. m.") a español hablado natural.
  */
-export function horaAHablado(textoHora: string): string {
+function horaAHablado(textoHora: string): string {
   const norm = String(textoHora || '')
     .replace(/\u00A0/g, ' ')
     .trim();
@@ -180,7 +180,7 @@ export function horaAHablado(textoHora: string): string {
 /**
  * Reemplaza números con unidades y horas dentro de cualquier frase para que el lector los pronuncie naturalmente.
  */
-export function normalizarFraseParaVoz(frase: string): string {
+function normalizarFraseParaVoz(frase: string): string {
   let out = String(frase || '').replace(/\u00A0/g, ' ');
 
   out = out.replace(/(\d{1,2}(?::\d{2})?)\s*([ap])\.\s*m\./gi, (_, h: string, ap: string) =>

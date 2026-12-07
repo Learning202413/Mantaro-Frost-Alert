@@ -8,21 +8,9 @@ export const NBSP = '\u00A0';
 const PERU_TZ = 'America/Lima';
 
 /**
- * Reemplaza espacios normales dentro de expresiones "a. m." / "p. m." y entre
- * el número de hora y su periodo por espacios de no separación (U+00A0).
- */
-export function fijarEspaciosHora(texto: string): string {
-  if (!texto) return '';
-  return String(texto).replace(
-    /(\d{1,2}(?::\d{2})?)\s+([ap])\.\s*m\./gi,
-    (_, hora: string, ap: string) => `${hora}${NBSP}${ap.toLowerCase()}.${NBSP}m.`
-  );
-}
-
-/**
  * Formatea una hora fija (ej. 6, 0, 'pm' -> "6:00\u00A0p.\u00A0m." o 6, null, 'pm' -> "6\u00A0p.\u00A0m.").
  */
-export function formatearHoraFija(
+function formatearHoraFija(
   hora: number,
   minuto: number | null,
   periodo: 'am' | 'pm'
