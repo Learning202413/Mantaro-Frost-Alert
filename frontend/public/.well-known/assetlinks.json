@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "dev.pages.mantaro_frost_alert.twa",
+        "sha256_cert_fingerprints": ["23:14:7F:40:5D:B2:2E:D8:21:DD:15:1E:36:44:6B:52:88:95:5D:7F:42:E6:0A:F4:53:1A:FF:5C:FE:1F:C5:37"]
+      }
+    }]
