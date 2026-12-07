@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { renderToStaticMarkup } from 'react-dom/server';
+import L from 'leaflet';
 import {
   MapContainer,
   TileLayer,
-  CircleMarker,
+  Marker,
   Polygon,
   Popup,
   Tooltip,
@@ -14,10 +16,26 @@ import 'leaflet/dist/leaflet.css';
 import PageContainer from '../components/PageContainer';
 import KpiCard from '../components/KpiCard';
 import Button from '../components/Button';
+import QueSignifica from '../components/QueSignifica';
+import StaggerBlock from '../components/StaggerBlock';
+import { useStation } from '../context/StationContext';
+import { useMotionSettings } from '../utils/motion';
+import { MANTARO_CORRIDOR_ZONES } from '../services/weatherService';
 import {
-  weatherService,
-  MANTARO_CORRIDOR_ZONES
-} from '../services/weatherService';
+  RISK_DEFINITIONS,
+  getRiskFromTemp
+} from '../constants/riskThresholds';
+import { getRecomendacionesPorNivel } from '../data/recomendaciones';
+import { TEXTOS } from '../i18n/textos.es';
+import {
+  formatDecimal,
+  formatTemp,
+  formatHumidity,
+  formatWind,
+  formatRain,
+  formatElevation,
+  formatUpdatedAgo
+} from '../utils/formatters';
 import {
   MapPin,
   Sparkles,
@@ -26,20 +44,15 @@ import {
   ThermometerSnowflake,
   Wind,
   Droplets,
-  Gauge,
   ShieldAlert,
   AlertTriangle,
   RefreshCw,
-  Mountain,
   CloudRain
 } from 'lucide-react';
 
-// Valley center and bounding envelope
 const MAP_CENTER = [-12.01, -75.33];
 const DEFAULT_ZOOM = 11;
 
-// Agricultural Corridor Polygon (3,150 - 3,450 m.a.s.l.)
-// Encompasses Jauja, Concepción, Huancayo, and Chupaca along the Mantaro river basin
 const CORRIDOR_POLYGON = [
   [-11.73, -75.53],
   [-11.75, -75.44],
@@ -54,117 +67,80 @@ const CORRIDOR_POLYGON = [
   [-11.73, -75.53]
 ];
 
-// Basemap Tile Providers (Free and Open - Zero API Key Required)
 const TILE_LAYERS = {
   osm: {
     name: 'OpenStreetMap',
-    label: 'Estándar',
+    label: TEXTOS.mapa.vistas.osm,
     url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    attribution: '&copy; OpenStreetMap'
   },
   satellite: {
-    name: 'Esri Satelital',
-    label: 'Satelital',
+    name: 'Satelital',
+    label: TEXTOS.mapa.vistas.satellite,
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, USGS, IGN, IGP'
+    attribution: '&copy; Esri'
   },
   topo: {
-    name: 'Esri Topográfico',
-    label: 'Relieve',
+    name: 'Relieve',
+    label: TEXTOS.mapa.vistas.topo,
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; USGS, FAO, NPS, NRCAN, GeoBase'
+    attribution: '&copy; Esri'
   }
 };
 
-/**
- * Controller to handle smooth map centering and invalidateSize
- */
-function MapController({ center, zoom }) {
+function MapController({ center, zoom, reducedMotion }) {
   const map = useMap();
   useEffect(() => {
     map.invalidateSize();
   }, [map]);
 
   useEffect(() => {
-    if (center) {
-      map.flyTo(center, zoom, { duration: 1.2 });
+    if (!center) return;
+    if (reducedMotion) {
+      map.setView(center, zoom, { animate: false });
+    } else {
+      map.flyTo(center, zoom, { duration: 0.8 });
     }
-  }, [center, zoom, map]);
+  }, [center, zoom, map, reducedMotion]);
 
   return null;
 }
 
-/**
- * Evaluates thermal alert status from temperature in Celsius
- * 🔴 Red: <= 1.0°C (Helada Severa)
- * 🟡 Yellow: <= 2.0°C (Alerta Preventiva)
- * 🟢 Green: > 2.0°C (Sin Riesgo)
- */
-function getThermalAlert(temp) {
-  if (temp === null || temp === undefined || isNaN(temp)) {
-    return {
-      code: 'UNKNOWN',
-      level: 'Consultando...',
-      color: 'slate',
-      badgeClass: 'bg-slate-800 text-slate-300 border-slate-700',
-      dotColor: '#94a3b8',
-      fillColor: '#64748b',
-      pulseClass: 'border-slate-500',
-      description: 'Consultando telemetría satelital en tiempo real.',
-      mitigationAction: 'Sincronizando sensores...'
-    };
-  }
+function createStationDivIcon(risk, isSelected, { index = 0, animateEntry = false, animateRing = false } = {}) {
+  const IconComp = risk.icon;
+  const ringClass = isSelected ? 'ring-3 ring-brand ring-offset-2' : '';
 
-  if (temp <= 1.0) {
-    return {
-      code: 'SEVERE',
-      level: 'Helada Severa',
-      color: 'red',
-      badgeClass: 'bg-red-950/80 text-red-300 border-red-500/50',
-      dotColor: '#ef4444',
-      fillColor: '#dc2626',
-      pulseClass: 'border-red-500',
-      description: 'Descenso térmico crítico por radiación terrestre bajo cielo despejado.',
-      mitigationAction:
-        'Activar riego por aspersión preventivo (02:00 AM) para aprovechar calor latente (80 cal/g) y desplegar cobertura térmica nocturna.'
-    };
-  }
+  const html = renderToStaticMarkup(
+    <div
+      className={`w-11 h-11 flex items-center justify-center ${
+        animateEntry ? 'marker-cascade-enter' : ''
+      }`}
+      style={animateEntry ? { '--marker-index': index } : undefined}
+    >
+      <div
+        className={`w-9 h-9 flex items-center justify-center ${risk.markerClass} ${ringClass} ${
+          animateRing ? 'marker-ring-pulse' : ''
+        }`}
+      >
+        <span className={`flex items-center justify-center ${risk.innerRotate}`}>
+          <IconComp className="w-5 h-5" aria-hidden="true" />
+        </span>
+      </div>
+    </div>
+  );
 
-  if (temp <= 2.0) {
-    return {
-      code: 'PREVENTIVE',
-      level: 'Alerta Preventiva',
-      color: 'amber',
-      badgeClass: 'bg-amber-950/80 text-amber-300 border-amber-500/50',
-      dotColor: '#f59e0b',
-      fillColor: '#d97706',
-      pulseClass: 'border-amber-500',
-      description: 'Gradiente de enfriamiento acelerado al atardecer en el fondo del valle.',
-      mitigationAction:
-        'Monitoreo continuo de inversión térmica en hondonadas, verificación de compuertas y rondas de vigilancia térmica a las 22:00 h.'
-    };
-  }
-
-  return {
-    code: 'SAFE',
-    level: 'Sin Riesgo',
-    color: 'emerald',
-    badgeClass: 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40',
-    dotColor: '#10b981',
-    fillColor: '#059669',
-    pulseClass: 'border-emerald-500',
-    description: 'Temperatura estable por encima del umbral de helada agrometeorológica.',
-    mitigationAction:
-      'Condición térmica controlada en el fondo del valle. Mantener régimen normal de monitoreo.'
-  };
+  return L.divIcon({
+    html,
+    className: 'mantaro-risk-marker',
+    iconSize: [44, 44],
+    iconAnchor: [22, 22],
+    popupAnchor: [0, -22]
+  });
 }
 
-/**
- * Approximates dew point and depression using Magnus formula
- */
 function getDewPointInfo(temp, rh) {
-  if (temp === undefined || rh === undefined || isNaN(temp) || isNaN(rh) || rh <= 0) {
-    return { dewPoint: '--', depression: '--', type: 'Normal' };
+  if (temp === undefined || temp === null || rh === undefined || rh === null || isNaN(temp) || isNaN(rh) || rh <= 0) {
+    return { dewPoint: '--', depression: '--', type: 'Sin lectura' };
   }
   const a = 17.27;
   const b = 237.7;
@@ -172,151 +148,118 @@ function getDewPointInfo(temp, rh) {
   const td = (b * alpha) / (a - alpha);
   const depression = temp - td;
 
-  let type = 'Térmico Normal';
+  let type = 'Ambiente normal';
   if (td <= 0 && depression <= 2.5) {
-    type = 'Escarcha Superficial (Helada Blanca)';
+    type = 'Escarcha en las hojas (helada blanca)';
   } else if (td < 0 && rh < 48) {
-    type = 'Helada Negra Radiativa (Aire Seco)';
+    type = 'Aire muy seco (riesgo de helada negra)';
   }
 
   return {
-    dewPoint: td.toFixed(1),
-    depression: depression.toFixed(1),
+    dewPoint: formatDecimal(td, 1),
+    depression: formatDecimal(depression, 1),
     type
   };
 }
 
 export default function MantaroMapPage() {
   const navigate = useNavigate();
+  const {
+    setSelectedZoneId,
+    selectedZone,
+    stationWeather,
+    selectedWeather,
+    weatherLoading,
+    weatherError,
+    lastUpdatedAt,
+    refreshCorridorWeather
+  } = useStation();
 
-  // State
-  const [stationWeather, setStationWeather] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [lastSyncTime, setLastSyncTime] = useState(null);
-  const [selectedStationId, setSelectedStationId] = useState('chupaca');
   const [tileLayerKey, setTileLayerKey] = useState('osm');
-  const [errorMsg, setErrorMsg] = useState(null);
-
-  // Fetch real-time weather from Open-Meteo for all 4 stations concurrently
-  const fetchCorridorWeather = async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const results = await Promise.all(
-        MANTARO_CORRIDOR_ZONES.map(async (zone) => {
-          try {
-            const data = await weatherService.getLiveWeatherForZone(zone.id);
-            return { id: zone.id, data };
-          } catch (err) {
-            console.error(`Error al cargar datos para ${zone.name}:`, err);
-            return { id: zone.id, data: null, error: err.message };
-          }
-        })
-      );
-
-      const weatherMap = {};
-      results.forEach((item) => {
-        if (item.data) {
-          weatherMap[item.id] = item.data;
-        }
-      });
-
-      setStationWeather(weatherMap);
-      setLastSyncTime(new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-    } catch (err) {
-      setErrorMsg('No fue posible sincronizar los datos de todas las estaciones.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { reducedMotion } = useMotionSettings();
+  const [markersEntered, setMarkersEntered] = useState(false);
 
   useEffect(() => {
-    fetchCorridorWeather();
-  }, []);
+    if (markersEntered) return undefined;
+    const timer = setTimeout(() => setMarkersEntered(true), 600);
+    return () => clearTimeout(timer);
+  }, [markersEntered]);
 
-  // Currently selected station & its weather
-  const selectedStation = useMemo(() => {
-    return (
-      MANTARO_CORRIDOR_ZONES.find((z) => z.id === selectedStationId) ||
-      MANTARO_CORRIDOR_ZONES[0]
-    );
-  }, [selectedStationId]);
-
-  const selectedWeather = stationWeather[selectedStation.id];
-  const selectedAlert = getThermalAlert(selectedWeather?.TT_18);
+  const selectedRisk = getRiskFromTemp(selectedWeather?.TT_18);
+  const SelectedRiskIcon = selectedRisk.icon;
   const selectedDewPoint = getDewPointInfo(selectedWeather?.TT_18, selectedWeather?.HR_18);
 
-  // Top KPIs computed across all corridor stations
   const kpiData = useMemo(() => {
     const temps = Object.values(stationWeather)
       .map((w) => w?.T_min_today)
       .filter((t) => t !== undefined && !isNaN(t));
 
-    const minProjected = temps.length > 0 ? Math.min(...temps) : 8.1;
+    const minProjected = temps.length > 0 ? Math.min(...temps) : null;
 
-    // Check predominant alert
     let severeCount = 0;
     let preventiveCount = 0;
     Object.values(stationWeather).forEach((w) => {
-      const alert = getThermalAlert(w?.TT_18);
-      if (alert.code === 'SEVERE') severeCount++;
-      if (alert.code === 'PREVENTIVE') preventiveCount++;
+      const risk = getRiskFromTemp(w?.TT_18);
+      if (risk.code === 'SEVERE') severeCount++;
+      if (risk.code === 'PREVENTIVE') preventiveCount++;
     });
 
-    let valleyAlert = 'Sin Riesgo';
-    let valleyColor = 'emerald';
+    let valleyAlert = RISK_DEFINITIONS.SAFE.label;
+    let valleyRisk = RISK_DEFINITIONS.SAFE;
     if (severeCount > 0) {
-      valleyAlert = `${severeCount} Estación(es) Helada Severa`;
-      valleyColor = 'red';
+      valleyAlert = TEXTOS.mapa.estacionesConHelada(severeCount);
+      valleyRisk = RISK_DEFINITIONS.SEVERE;
     } else if (preventiveCount > 0) {
-      valleyAlert = `${preventiveCount} Estación(es) Alerta Preventiva`;
-      valleyColor = 'amber';
+      valleyAlert = TEXTOS.mapa.estacionesConPrecaucion(preventiveCount);
+      valleyRisk = RISK_DEFINITIONS.PREVENTIVE;
     }
 
     return {
-      minProjected: minProjected.toFixed(1),
+      minProjected,
       valleyAlert,
-      valleyColor
+      valleyRisk
     };
   }, [stationWeather]);
 
-  // Handler to load selected station into the evening predictor
   const handleLoadInPredictor = () => {
     navigate('/predict', {
       state: {
-        zone: selectedStation,
+        zone: selectedZone,
         weather: selectedWeather
       }
     });
   };
 
+  const hasAnyWeather = Object.keys(stationWeather).length > 0;
+  const isInitialLoading = weatherLoading && !hasAnyWeather;
+
   return (
     <PageContainer
-      title="Mapa Interactivo del Valle del Mantaro"
-      subtitle="Monitoreo del clima en vivo para agricultores • Corredor agrícola central (3,150 – 3,450 msnm)"
+      title={TEXTOS.mapa.titulo}
+      subtitle={TEXTOS.mapa.subtitulo}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="secondary"
             size="sm"
             icon={RefreshCw}
-            onClick={fetchCorridorWeather}
-            loading={loading}
+            onClick={refreshCorridorWeather}
+            loading={weatherLoading}
           >
-            Actualizar Satélite
+            {TEXTOS.acciones.actualizarDatos}
           </Button>
-          <div className="hidden sm:flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-1 text-xs">
-            <span className="px-2 text-slate-400 font-mono text-[11px]">Capa:</span>
+          <div className="hidden sm:flex flex-wrap items-center gap-1 bg-surface border border-line rounded-lg p-1 text-label max-w-full">
+            <span className="px-2 text-ink-muted">{TEXTOS.mapa.vistaLabel}</span>
             {Object.entries(TILE_LAYERS).map(([key, layer]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setTileLayerKey(key)}
-                className={`px-2 py-1 rounded text-[11px] font-medium transition-all ${
+                className={`min-h-11 px-3 py-1 rounded-lg text-label transition-colors cursor-pointer ${
                   tileLayerKey === key
-                    ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-brand text-surface font-bold'
+                    : 'text-ink hover:bg-brand-soft font-normal'
                 }`}
               >
                 {layer.label || layer.name}
@@ -326,94 +269,155 @@ export default function MantaroMapPage() {
         </div>
       }
     >
-      {/* =========================================================================
-          TOP KPI CARDS (CORRIDOR OVERVIEW)
-         ========================================================================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard
-          title="Estaciones del Valle"
-          value="4"
-          subtitle="Chupaca • Huancayo • Concepción • Jauja"
-          icon={Radio}
-          color="emerald"
-        />
+      {/* Estado cargando (esqueleto) */}
+      {isInitialLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" aria-label="Cargando resumen del valle">
+          {[1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="rounded-xl border border-line bg-surface p-4 space-y-3 skeleton-pulse"
+            >
+              <div className="h-4 w-32 bg-brand-soft rounded-lg" />
+              <div className="h-6 w-48 bg-brand-soft rounded-lg" />
+              <div className="h-4 w-40 bg-brand-soft rounded-lg" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <StaggerBlock index={0}>
+            <KpiCard
+              title={TEXTOS.mapa.kpiRiesgoValle}
+              value={kpiData.valleyAlert}
+              subtitle={formatUpdatedAgo(lastUpdatedAt)}
+              icon={kpiData.valleyRisk.icon}
+              color={kpiData.valleyRisk.kpiColor}
+            />
+          </StaggerBlock>
 
-        <KpiCard
-          title="Riesgo de Helada en el Valle"
-          value={kpiData.valleyAlert}
-          subtitle="Monitoreo del fondo del valle"
-          icon={ShieldAlert}
-          color={kpiData.valleyColor}
-        />
+          <StaggerBlock index={1}>
+            <KpiCard
+              title={TEXTOS.mapa.kpiMinimaNoche}
+              value={formatTemp(kpiData.minProjected, 1)}
+              subtitle={TEXTOS.mapa.kpiMinimaSubtitulo}
+              icon={ThermometerSnowflake}
+              color="brand"
+            />
+          </StaggerBlock>
 
-        <KpiCard
-          title="Temperatura Más Fría Esperada"
-          value={kpiData.minProjected}
-          unit="°C"
-          subtitle={lastSyncTime ? `Actualizado: ${lastSyncTime}` : 'Consultando modelos...'}
-          icon={ThermometerSnowflake}
-          color="cyan"
-        />
-
-        <KpiCard
-          title="Altitud de los Campos"
-          value="3,150 – 3,450"
-          unit="msnm"
-          subtitle="Zona agrícola de Huancayo y el valle"
-          icon={Mountain}
-          color="slate"
-        />
-      </div>
-
-      {errorMsg && (
-        <div className="p-3 bg-red-950/60 border border-red-500/40 rounded-xl text-xs text-red-200 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
-          <span>{errorMsg}</span>
+          <StaggerBlock index={2}>
+            <KpiCard
+              title={TEXTOS.mapa.kpiZonasValle}
+              value="4 zonas"
+              subtitle={TEXTOS.mapa.kpiZonasSubtitulo}
+              icon={Radio}
+              color="brand"
+            />
+          </StaggerBlock>
         </div>
       )}
 
-      {/* =========================================================================
-          MAIN INTERACTIVE MAP & DETAIL DRAWER GRID
-         ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEAFLET MAP CONTAINER (7 cols on large screens) */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs relative">
-          {/* Map Header Toolbar */}
-          <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      {/* Estado de error o vacío */}
+      {!weatherLoading && !hasAnyWeather && (
+        <div className="rounded-xl border border-line bg-surface p-6 text-center space-y-3">
+          <AlertTriangle className="w-8 h-8 text-brand mx-auto" aria-hidden="true" />
+          <p className="text-card font-bold text-ink">
+            {weatherError || TEXTOS.mapa.errorCargarZonas}
+          </p>
+          <p className="text-label text-ink-muted">
+            {TEXTOS.mapa.revisaConexion}
+          </p>
+          <div>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              icon={RefreshCw}
+              onClick={refreshCorridorWeather}
+            >
+              {TEXTOS.acciones.reintentar}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Mapa y detalle de la zona elegida */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <StaggerBlock
+          index={3}
+          className="lg:col-span-7 bg-surface border border-line rounded-xl overflow-hidden"
+        >
+          <div className="p-3 sm:p-4 bg-bg border-b border-line space-y-2">
             <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider truncate">
-                Geovisualizador de Estaciones • Cuenca del Mantaro
+              <MapPin className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+              <span className="text-label font-bold text-ink">
+                {TEXTOS.mapa.leyendaTitulo}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] font-mono shrink-0">
-              <span className="flex items-center gap-1 text-red-600 font-bold">
-                <span className="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-                &le; 1°C
+
+            {/* Celular (< 640 px): 3 columnas iguales en una sola fila */}
+            <div className="grid grid-cols-3 gap-2 sm:hidden text-label">
+              <span className={`flex flex-wrap items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg border font-bold text-center ${RISK_DEFINITIONS.SEVERE.badgeClass}`}>
+                <RISK_DEFINITIONS.SEVERE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {TEXTOS.mapa.heladaCorta}{' '}
+                  <span className="whitespace-nowrap">{TEXTOS.riesgo.umbralCorto.SEVERE}</span>
+                </span>
               </span>
-              <span className="flex items-center gap-1 text-amber-700 font-bold">
-                <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                &le; 2°C
+              <span className={`flex flex-wrap items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg border font-bold text-center ${RISK_DEFINITIONS.PREVENTIVE.badgeClass}`}>
+                <RISK_DEFINITIONS.PREVENTIVE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {TEXTOS.riesgo.precaucion}{' '}
+                  <span className="whitespace-nowrap">{TEXTOS.riesgo.umbralCorto.PREVENTIVE}</span>
+                </span>
               </span>
-              <span className="flex items-center gap-1 text-emerald-700 font-bold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                &gt; 2°C
+              <span className={`flex flex-wrap items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg border font-bold text-center ${RISK_DEFINITIONS.SAFE.badgeClass}`}>
+                <RISK_DEFINITIONS.SAFE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {TEXTOS.riesgo.sinRiesgo}{' '}
+                  <span className="whitespace-nowrap">{TEXTOS.riesgo.umbralCorto.SAFE}</span>
+                </span>
+              </span>
+            </div>
+
+            {/* Tablet y escritorio (>= 640 px): una sola fila flex sin salto */}
+            <div className="hidden sm:flex sm:flex-nowrap sm:items-stretch sm:gap-2 text-label">
+              <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border font-bold sm:whitespace-normal xl:whitespace-nowrap flex-[0_1_auto] ${RISK_DEFINITIONS.SEVERE.badgeClass}`}>
+                <RISK_DEFINITIONS.SEVERE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {TEXTOS.riesgo.heladaProbable}{' '}
+                  <span className="whitespace-nowrap">({TEXTOS.riesgo.umbralCorto.SEVERE})</span>
+                </span>
+              </span>
+              <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border font-bold sm:whitespace-normal xl:whitespace-nowrap flex-[0_1_auto] ${RISK_DEFINITIONS.PREVENTIVE.badgeClass}`}>
+                <RISK_DEFINITIONS.PREVENTIVE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {TEXTOS.riesgo.precaucion}{' '}
+                  <span className="whitespace-nowrap">({TEXTOS.riesgo.umbralCorto.PREVENTIVE})</span>
+                </span>
+              </span>
+              <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border font-bold sm:whitespace-normal xl:whitespace-nowrap flex-[0_1_auto] ${RISK_DEFINITIONS.SAFE.badgeClass}`}>
+                <RISK_DEFINITIONS.SAFE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {TEXTOS.riesgo.sinRiesgo}{' '}
+                  <span className="whitespace-nowrap">({TEXTOS.riesgo.umbralCorto.SAFE})</span>
+                </span>
               </span>
             </div>
           </div>
 
-          {/* Leaflet Map Area */}
           <div className="h-[340px] sm:h-[420px] lg:h-[520px] w-full relative z-0">
             <MapContainer
               center={MAP_CENTER}
               zoom={DEFAULT_ZOOM}
               scrollWheelZoom={true}
               className="h-full w-full"
-              style={{ background: '#f8fafc' }}
+              style={{ background: 'var(--color-bg)' }}
             >
               <MapController
-                center={[selectedStation.latitude, selectedStation.longitude]}
+                center={[selectedZone.latitude, selectedZone.longitude]}
                 zoom={DEFAULT_ZOOM}
+                reducedMotion={reducedMotion}
               />
 
               <TileLayer
@@ -421,323 +425,309 @@ export default function MantaroMapPage() {
                 attribution={TILE_LAYERS[tileLayerKey].attribution}
               />
 
-              {/* Valley Agricultural Corridor Polygon */}
               <Polygon
                 positions={CORRIDOR_POLYGON}
                 pathOptions={{
-                  color: '#059669',
+                  color: 'var(--color-brand)',
                   weight: 2,
                   dashArray: '6, 6',
-                  fillColor: '#10b981',
-                  fillOpacity: 0.12
+                  fillColor: 'var(--color-brand-soft)',
+                  fillOpacity: 0.25
                 }}
               >
                 <Tooltip sticky direction="center">
-                  <div className="font-sans text-[11px] font-bold text-emerald-950">
-                    Corredor Agrícola Mantaro (3,150 – 3,450 msnm)
+                  <div className="text-label font-bold text-ink">
+                    {TEXTOS.mapa.poligonoTooltip}
                   </div>
                 </Tooltip>
               </Polygon>
 
-              {/* Station CircleMarkers with dynamic pulsing indicators */}
-              {MANTARO_CORRIDOR_ZONES.map((station) => {
+              {MANTARO_CORRIDOR_ZONES.map((station, index) => {
                 const weather = stationWeather[station.id];
-                const alert = getThermalAlert(weather?.TT_18);
-                const isSelected = selectedStation.id === station.id;
+                const risk = getRiskFromTemp(weather?.TT_18);
+                const isSelected = selectedZone.id === station.id;
+                const stationIcon = createStationDivIcon(risk, isSelected, {
+                  index,
+                  animateEntry: !markersEntered,
+                  animateRing: isSelected
+                });
+                const RiskIcon = risk.icon;
 
                 return (
-                  <React.Fragment key={station.id}>
-                    {/* Outer halo pulsing circle */}
-                    <CircleMarker
-                      center={[station.latitude, station.longitude]}
-                      radius={isSelected ? 26 : 18}
-                      pathOptions={{
-                        color: alert.dotColor,
-                        fillColor: alert.dotColor,
-                        fillOpacity: isSelected ? 0.35 : 0.2,
-                        weight: isSelected ? 2 : 1
-                      }}
-                    />
-
-                    {/* Core interactive CircleMarker */}
-                    <CircleMarker
-                      center={[station.latitude, station.longitude]}
-                      radius={isSelected ? 14 : 10}
-                      pathOptions={{
-                        color: isSelected ? '#ffffff' : alert.dotColor,
-                        fillColor: alert.fillColor,
-                        fillOpacity: 0.95,
-                        weight: isSelected ? 3 : 2
-                      }}
-                      eventHandlers={{
-                        click: () => {
-                          setSelectedStationId(station.id);
-                        }
-                      }}
-                    >
-                      <Tooltip direction="top" offset={[0, -12]} opacity={0.95}>
-                        <div className="font-sans text-xs text-slate-900 leading-tight">
-                          <div className="font-bold flex items-center gap-1">
-                            {station.name.split(' (')[0]}
-                            {station.isReference && (
-                              <span className="text-[9px] bg-emerald-700 text-white px-1 rounded font-mono">
-                                IGP
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] font-mono text-slate-700 mt-0.5">
-                            TT 18:00: <strong>{weather?.TT_18 !== undefined ? `${weather.TT_18} °C` : '--'}</strong>
-                          </div>
-                          <div className="text-[10px] font-semibold text-slate-600">
-                            {alert.level} • {station.elevation} msnm
-                          </div>
+                  <Marker
+                    key={station.id}
+                    position={[station.latitude, station.longitude]}
+                    icon={stationIcon}
+                    alt={station.name.split(' (')[0]}
+                    title={station.name.split(' (')[0]}
+                    eventHandlers={{
+                      click: () => {
+                        setSelectedZoneId(station.id);
+                      }
+                    }}
+                  >
+                    <Tooltip direction="top" offset={[0, -18]} opacity={1}>
+                      <div className="text-label text-ink space-y-1">
+                        <div className="font-bold">
+                          {station.name.split(' (')[0]}
                         </div>
-                      </Tooltip>
-
-                      <Popup className="custom-dark-popup">
-                        <div className="p-1 text-slate-900 font-sans text-xs">
-                          <div className="font-bold text-sm text-emerald-900">{station.name}</div>
-                          <div className="text-slate-600 text-[11px]">{station.station}</div>
-                          <div className="mt-2 pt-1 border-t border-slate-200 grid grid-cols-2 gap-1 font-mono text-[11px]">
-                            <div>TT 18:00: <strong>{weather?.TT_18 ?? '--'} °C</strong></div>
-                            <div>HR 18:00: <strong>{weather?.HR_18 ?? '--'} %</strong></div>
-                            <div>Presión: <strong>{weather?.PP_18 ?? '--'} hPa</strong></div>
-                            <div>Viento: <strong>{weather?.FF_18 ?? '--'} m/s</strong></div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedStationId(station.id)}
-                            className="mt-2.5 w-full py-1 text-center bg-emerald-600 text-white rounded font-medium text-[11px] hover:bg-emerald-700 cursor-pointer"
-                          >
-                            Ver Detalles y Telemetría
-                          </button>
+                        <div className="text-label text-ink">
+                          <span className="whitespace-nowrap">{TEXTOS.app.horaClaveLectura}</span>: <strong>{formatTemp(weather?.TT_18, 1)}</strong>
                         </div>
-                      </Popup>
-                    </CircleMarker>
-                  </React.Fragment>
+                        <div className="text-label text-ink-muted flex items-center gap-1">
+                          <RiskIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{risk.label}</span>
+                        </div>
+                      </div>
+                    </Tooltip>
+
+                    <Popup>
+                      <div className="p-1 text-ink text-label space-y-2">
+                        <div className="font-bold text-card text-brand">{station.name.split(' (')[0]}</div>
+                        <div className="grid grid-cols-2 gap-2 text-label">
+                          <div><span className="whitespace-nowrap">{TEXTOS.app.horaClaveLectura}</span>: <strong>{formatTemp(weather?.TT_18, 1)}</strong></div>
+                          <div>Humedad <span className="whitespace-nowrap">{TEXTOS.app.aLas6CortoPm}</span>: <strong>{formatHumidity(weather?.HR_18, 0)}</strong></div>
+                          <div>{TEXTOS.mapa.viento}: <strong>{formatWind(weather?.FF_18, 1)}</strong></div>
+                          <div>{TEXTOS.mapa.altura}: <strong>{formatElevation(station.elevation)}</strong></div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedZoneId(station.id)}
+                          className="w-full min-h-11 py-2 px-3 text-center bg-brand text-surface rounded-lg font-bold text-label hover:bg-brand-hover cursor-pointer"
+                        >
+                          {TEXTOS.mapa.popupVerDetalles}
+                        </button>
+                      </div>
+                    </Popup>
+                  </Marker>
                 );
               })}
             </MapContainer>
           </div>
 
-          {/* Station Quick Selector Bar below map */}
-          <div className="p-3 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {/* Selector rápido de zona debajo del mapa */}
+          <div className="p-3 bg-bg border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-3">
             {MANTARO_CORRIDOR_ZONES.map((zone) => {
               const weather = stationWeather[zone.id];
-              const alert = getThermalAlert(weather?.TT_18);
-              const isSelected = selectedStation.id === zone.id;
+              const risk = getRiskFromTemp(weather?.TT_18);
+              const RiskIcon = risk.icon;
+              const isSelected = selectedZone.id === zone.id;
 
               return (
                 <button
                   key={zone.id}
                   type="button"
-                  onClick={() => setSelectedStationId(zone.id)}
-                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  onClick={() => setSelectedZoneId(zone.id)}
+                  className={`min-h-11 p-3 rounded-xl border text-left card-interactive hover-lift cursor-pointer space-y-2 ${
                     isSelected
-                      ? 'bg-emerald-50 border-emerald-400 shadow-xs ring-1 ring-emerald-400'
-                      : 'bg-white border-slate-200 hover:bg-slate-50'
+                      ? 'bg-brand-soft border-brand text-ink'
+                      : 'bg-surface border-line hover:bg-brand-soft text-ink'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-900 truncate">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-label font-bold text-ink">
                       {zone.name.split(' (')[0]}
                     </span>
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: alert.dotColor }}
-                    />
-                  </div>
-                  <div className="mt-1 flex items-baseline justify-between font-mono">
-                    <span className="text-xs text-emerald-800 font-bold">
-                      {weather?.TT_18 !== undefined ? `${weather.TT_18}°C` : '--'}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-label font-bold shrink-0 ${risk.badgeClass}`}
+                    >
+                      <RiskIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>{risk.label}</span>
                     </span>
-                    <span className="text-[10px] text-slate-500 font-medium">
-                      {zone.elevation}m
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-body text-brand font-bold">
+                      {formatTemp(weather?.TT_18, 1)}
+                    </span>
+                    <span className="text-label text-ink-muted">
+                      {TEXTOS.mapa.altura}: {formatElevation(zone.elevation)}
                     </span>
                   </div>
                 </button>
               );
             })}
           </div>
-        </div>
+        </StaggerBlock>
 
-        {/* DETAIL DRAWER / CARD (5 cols on large screens) */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4 text-left">
-            {/* Header: Station identity */}
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-slate-900">
-                    {selectedStation.name}
-                  </h3>
-                  {selectedStation.isReference && (
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded font-mono font-bold">
-                      BASE IGP
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {selectedStation.station} • UBIGEO: {selectedStation.ubigeo}
+        {/* Ficha de la zona seleccionada */}
+        <StaggerBlock index={4} className="lg:col-span-5">
+          <div
+            key={selectedZone.id}
+            className="bg-surface border border-line rounded-xl p-4 space-y-4 text-left panel-crossfade"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-line">
+              <div className="space-y-1">
+                <h2 className="text-card font-bold text-ink">
+                  {selectedZone.name.split(' (')[0]}
+                </h2>
+                <p className="text-label text-ink-muted">
+                  Provincia de {selectedZone.province} · {TEXTOS.mapa.altura}: {formatElevation(selectedZone.elevation)}
                 </p>
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 mt-1 text-[10px] sm:text-[11px] text-slate-500 font-mono">
-                  <span>Prov. {selectedStation.province}</span>
-                  <span>•</span>
-                  <span>{selectedStation.elevation} msnm</span>
-                  <span>•</span>
-                  <span>{selectedStation.latitude.toFixed(4)}°, {selectedStation.longitude.toFixed(4)}°</span>
-                </div>
               </div>
 
-              {/* Thermal Alert Badge */}
-              <div className={`px-2.5 py-1 rounded-lg border font-mono text-xs font-bold shrink-0 ${selectedAlert.badgeClass}`}>
-                {selectedAlert.level}
+              <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-label font-bold shrink-0 ${selectedRisk.badgeClass}`}>
+                <SelectedRiskIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{selectedRisk.label}</span>
               </div>
             </div>
 
-            {/* Thermal Alert Notice */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                <ShieldAlert className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Diagnóstico Térmico Vespertino:</span>
+            <div className="p-3 bg-bg border border-line rounded-xl space-y-1">
+              <div className="flex items-center gap-2 text-label font-bold text-ink">
+                <ShieldAlert className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <span>{TEXTOS.mapa.comoEstaAhora}</span>
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {selectedAlert.description}
+              <p className="text-label text-ink-muted">
+                {selectedRisk.description}
               </p>
             </div>
 
-            {/* Real-time Telemetry Grid */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  Métricas en Vivo (Corte 18:00 h)
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-label font-bold text-ink">
+                  {TEXTOS.mapa.datosDeAhora}
                 </span>
-                <span className="text-[10px] text-emerald-700 font-mono font-semibold">
-                  Open-Meteo Satelital
+                <span className="text-label text-ink-muted">
+                  {formatUpdatedAgo(lastUpdatedAt)}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {/* TT 18:00 */}
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                    <Thermometer className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Temp. Aire (TT 18h)</span>
-                  </div>
-                  <div className="mt-1 text-lg font-bold font-mono text-slate-900">
-                    {selectedWeather?.TT_18 !== undefined ? `${selectedWeather.TT_18} °C` : '--'}
-                  </div>
-                  <span className="text-[10px] text-slate-500">Sensor a 2m del suelo</span>
+              {isInitialLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 skeleton-pulse">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="p-3 rounded-xl bg-bg border border-line space-y-2">
+                      <div className="h-4 w-24 bg-brand-soft rounded-lg" />
+                      <div className="h-6 w-20 bg-brand-soft rounded-lg" />
+                    </div>
+                  ))}
                 </div>
+              ) : !selectedWeather ? (
+                <div className="p-4 rounded-xl bg-bg border border-line text-center space-y-2">
+                  <p className="text-label font-bold text-ink">
+                    {TEXTOS.mapa.errorCargarZonas}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={RefreshCw}
+                    onClick={refreshCorridorWeather}
+                  >
+                    {TEXTOS.acciones.reintentar}
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
+                    <div className="flex items-center gap-2 text-ink-muted text-label">
+                      <Thermometer className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <span>
+                        Temperatura <span className="whitespace-nowrap">{TEXTOS.app.aLas6CortoPm}</span>
+                      </span>
+                    </div>
+                    <div className="text-card font-bold text-ink">
+                      {formatTemp(selectedWeather?.TT_18, 1)}
+                    </div>
+                  </div>
 
-                {/* HR 18:00 */}
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                    <Droplets className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Humedad Relativa</span>
+                  <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
+                    <div className="flex items-center gap-2 text-ink-muted text-label">
+                      <Droplets className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <span>
+                        Humedad <span className="whitespace-nowrap">{TEXTOS.app.aLas6CortoPm}</span>
+                      </span>
+                    </div>
+                    <div className="text-card font-bold text-ink">
+                      {formatHumidity(selectedWeather?.HR_18, 0)}
+                    </div>
+                    <QueSignifica term="humedad" />
                   </div>
-                  <div className="mt-1 text-lg font-bold font-mono text-slate-900">
-                    {selectedWeather?.HR_18 !== undefined ? `${selectedWeather.HR_18} %` : '--'}
-                  </div>
-                  <span className="text-[10px] text-slate-500">Corte sincrónico</span>
-                </div>
 
-                {/* Surface Pressure */}
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                    <Gauge className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Presión Barométrica</span>
+                  <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
+                    <div className="flex items-center gap-2 text-ink-muted text-label">
+                      <Wind className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <span>{TEXTOS.mapa.viento}</span>
+                    </div>
+                    <div className="text-card font-bold text-ink">
+                      {formatWind(selectedWeather?.FF_18, 1)}
+                    </div>
+                    <QueSignifica term="vientoCalmo" />
                   </div>
-                  <div className="mt-1 text-lg font-bold font-mono text-slate-900">
-                    {selectedWeather?.PP_18 !== undefined ? `${selectedWeather.PP_18} hPa` : '--'}
-                  </div>
-                  <span className="text-[10px] text-slate-500">Presión normal andina</span>
-                </div>
 
-                {/* Wind */}
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                    <Wind className="w-3.5 h-3.5 text-teal-600" />
-                    <span>Velocidad de Viento</span>
+                  <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
+                    <div className="flex items-center gap-2 text-ink-muted text-label">
+                      <ThermometerSnowflake className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <span>{TEXTOS.mapa.minimaHoy}</span>
+                    </div>
+                    <div className="text-card font-bold text-ink">
+                      {formatTemp(selectedWeather?.T_min_today, 1)}
+                    </div>
+                    <span className="text-label text-ink-muted">{TEXTOS.mapa.horarioManana}</span>
                   </div>
-                  <div className="mt-1 text-lg font-bold font-mono text-slate-900">
-                    {selectedWeather?.FF_18 !== undefined ? `${selectedWeather.FF_18} m/s` : '--'}
-                  </div>
-                  <span className="text-[10px] text-slate-500">
-                    Dir: {selectedWeather?.DD_18 !== undefined ? `${selectedWeather.DD_18}°` : '--'}
-                  </span>
-                </div>
 
-                {/* Min Temp Today */}
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                    <ThermometerSnowflake className="w-3.5 h-3.5 text-cyan-600" />
-                    <span>Mínima de Hoy</span>
+                  <div className="p-3 rounded-xl bg-bg border border-line space-y-1 sm:col-span-2">
+                    <div className="flex items-center gap-2 text-ink-muted text-label">
+                      <CloudRain className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <span>{TEXTOS.mapa.lluviaTarde}</span>
+                    </div>
+                    <div className="text-card font-bold text-ink">
+                      {formatRain(selectedWeather?.RR_afternoon ?? 0, 1)} / {formatRain(selectedWeather?.RR_24h ?? 0, 1)}
+                    </div>
                   </div>
-                  <div className="mt-1 text-base font-bold font-mono text-slate-900">
-                    {selectedWeather?.T_min_today !== undefined ? `${selectedWeather.T_min_today} °C` : '--'}
-                  </div>
-                  <span className="text-[10px] text-slate-500">00:00 – 07:00 h</span>
                 </div>
-
-                {/* Precipitation */}
-                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center gap-1.5 text-slate-500 text-[11px]">
-                    <CloudRain className="w-3.5 h-3.5 text-sky-600" />
-                    <span>Lluvia Tarde / 24h</span>
-                  </div>
-                  <div className="mt-1 text-base font-bold font-mono text-slate-900">
-                    {selectedWeather?.RR_afternoon ?? '0.0'} / {selectedWeather?.RR_24h ?? '0.0'} mm
-                  </div>
-                  <span className="text-[10px] text-slate-500">Efecto protector de lluvia</span>
-                </div>
-              </div>
+              )}
             </div>
 
-            {/* Dew Point Analysis */}
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-emerald-900">
-                  Punto de Rocío: {selectedDewPoint.dewPoint} °C
+            <div className="p-3 rounded-xl bg-brand-soft border border-line space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-label">
+                <span className="font-bold text-brand">
+                  {TEXTOS.mapa.puntoRocio}: {formatTemp(selectedDewPoint.dewPoint, 1)}
                 </span>
-                <span className="text-[11px] font-mono text-slate-600">
-                  Sequedad: {selectedDewPoint.depression} °C
+                <span className="text-ink-muted">
+                  {TEXTOS.mapa.sequedad}: {formatTemp(selectedDewPoint.depression, 1)}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-700">
-                Condición: <strong>{selectedDewPoint.type}</strong>.
+              <p className="text-label text-ink">
+                {TEXTOS.mapa.condicion}: <strong>{selectedDewPoint.type}</strong>
               </p>
             </div>
 
-            {/* Thermal Mitigation Protocol */}
-            <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 uppercase tracking-wider">
-                <ShieldAlert className="w-4 h-4 text-emerald-700" />
-                <span>Recomendaciones para el Agricultor</span>
+            <div className="p-4 rounded-xl bg-brand-soft border border-brand space-y-2">
+              <div className="flex items-center gap-2 text-label font-bold text-brand">
+                <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{TEXTOS.mapa.queHacerZona}</span>
               </div>
-              <p className="text-xs text-slate-700 leading-relaxed">
-                {selectedAlert.mitigationAction}
+              <ul className="space-y-2 text-label text-ink">
+                {getRecomendacionesPorNivel(selectedRisk.code)
+                  .slice(0, 2)
+                  .map((rec) => (
+                    <li key={rec.id} className="space-y-1">
+                      <div className="font-bold">{rec.texto}</div>
+                      <div className="text-ink-muted">{TEXTOS.hoy.motivoPrefijo} {rec.motivo}</div>
+                    </li>
+                  ))}
+              </ul>
+              <p className="text-label text-ink-muted">
+                {TEXTOS.riesgo.consultaTecnicoAgrario}
               </p>
             </div>
 
-            {/* Primary Action Button: Load into PredictEvening */}
-            <div className="pt-2">
+            <div className="space-y-2">
               <Button
                 type="button"
                 variant="primary"
                 size="lg"
                 icon={Sparkles}
                 onClick={handleLoadInPredictor}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs py-3 rounded-xl cursor-pointer"
+                className="w-full"
               >
-                ⚡ Usar estos datos para pronosticar mañana
+                {TEXTOS.acciones.verPronosticoManana}
               </Button>
-              <p className="text-[11px] text-slate-500 text-center mt-2">
-                Transfiere automáticamente las lecturas de {selectedStation.name.split(' (')[0]} al motor inteligente de pronóstico.
+              <p className="text-label text-ink-muted text-center">
+                {TEXTOS.mapa.notaBotonPronostico(selectedZone.name.split(' (')[0])}
               </p>
             </div>
           </div>
-        </div>
+        </StaggerBlock>
       </div>
     </PageContainer>
   );

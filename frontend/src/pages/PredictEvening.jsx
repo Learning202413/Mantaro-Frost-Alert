@@ -1,956 +1,1116 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import PageContainer from '../components/PageContainer';
-import InputField from '../components/InputField';
 import Button from '../components/Button';
-import FormMessage from '../components/FormMessage';
-import StatusBadge from '../components/StatusBadge';
+import Modal from '../components/Modal';
+import StaggerBlock from '../components/StaggerBlock';
+import RazonesPronostico from '../components/RazonesPronostico';
+import { useStation } from '../context/StationContext';
+import { useMotionSettings, useCountUpTemp } from '../utils/motion';
 import { frostPredictionService } from '../services/frostPredictionService';
 import {
-  weatherService,
   MANTARO_CORRIDOR_ZONES,
-  EXCLUDED_ZONES
+  weatherService,
+  getFriendlyZoneName
 } from '../services/weatherService';
-import { PRESET_SCENARIOS } from '../utils/sampleData';
 import {
-  Sparkles,
-  Thermometer,
-  Layers,
-  Radio,
+  FROST_RISK_THRESHOLDS,
+  RISK_DEFINITIONS,
+  getRiskFromTemp
+} from '../constants/riskThresholds';
+import { getRecomendacionesPorNivel } from '../data/recomendaciones';
+import { TEXTOS } from '../i18n/textos.es';
+import {
+  NBSP,
+  formatTemp,
+  formatElevation,
+  formatThresholdTemp,
+  formatDateShort,
+  formatDateDDMMYYYY,
+  formatTime12h,
+  formatDateTimeCommaPeru,
+  getTodayPeruISO,
+  getTimeWindowPeru
+} from '../utils/formatters';
+import {
   MapPin,
-  ChevronDown,
-  ChevronUp,
-  AlertTriangle,
-  CheckCircle2,
-  X,
-  ShieldAlert,
-  Copy,
-  RotateCcw,
-  Check,
-  Sun,
-  CloudRain,
-  Moon,
-  Sunrise,
-  Droplets,
-  Wind,
-  Compass,
-  Calendar,
   Clock,
-  Award
+  Droplets,
+  Shield,
+  Eye,
+  Sprout,
+  CheckCircle2,
+  ChevronDown,
+  RefreshCw,
+  AlertTriangle,
+  WifiOff,
+  Copy,
+  Check,
+  X,
+  Wrench,
+  Sparkles
 } from 'lucide-react';
 
-const INITIAL_FORM = {
-  airTemp18: '9.27',
-  relativeHumidity18: '49.0',
-  pressure18: '688.6',
-  windSpeed18: '3.0',
-  windDirection18: '303.4',
-  minTempToday: '1.2',
-  rrAfternoon: '0.0',
-  date: '2026-06-25',
-  notes: 'Monitoreo de inversión térmica y descenso radiativo nocturno en el fondo del Valle del Mantaro.'
+const LAST_TODAY_CACHE_KEY = 'mantaro_today_last_prediction_cache';
+
+const ICON_MAP = {
+  droplets: Droplets,
+  shield: Shield,
+  eye: Eye,
+  sprout: Sprout,
+  check: CheckCircle2
 };
+
+function getCachedTodayPredictions() {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_TODAY_CACHE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveCachedTodayPrediction(zoneId, entry) {
+  try {
+    const existing = getCachedTodayPredictions();
+    existing[zoneId] = entry;
+    localStorage.setItem(LAST_TODAY_CACHE_KEY, JSON.stringify(existing));
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
+
+function mapHistoryItemToEntry(item, { isYesterday = false } = {}) {
+  return {
+    result: {
+      id: item.id || item.Id,
+      cutoffDate: item.cutoffDate || item.CutoffDate,
+      targetDate: item.targetDate || item.TargetDate,
+      predictedTminC: Number(
+        item.predictedTmin ?? item.predictedTminC ?? item.PredictedTmin ?? 0
+      ),
+      alertLevel: item.alertLevel || item.AlertLevel || 'GREEN',
+      createdAt: item.createdAt || item.CreatedAt
+    },
+    inputs: {
+      airTemp18: item.airTemp18 ?? item.AirTemp18,
+      relativeHumidity18: item.relativeHumidity18 ?? item.RelativeHumidity18,
+      windSpeed18: item.windSpeed18 ?? item.WindSpeed18,
+      minTempToday: item.minTempToday ?? item.MinTempToday,
+      rrAfternoon: null
+    },
+    savedAt: item.createdAt || item.CreatedAt || new Date().toISOString(),
+    isYesterday,
+    isEarlyProjection: false
+  };
+}
+
+function findSavedDawnForecast(history, todayPeru, zoneObj) {
+  if (!Array.isArray(history) || history.length === 0) return null;
+  const realRecords = history.filter((item) => {
+    if (item?.isDemo) return false;
+    const notes = String(item?.notes || item?.Notes || '').toLowerCase();
+    return !notes.includes('demostración');
+  });
+
+  // Priorizar pronóstico calculado antes de hoy (lectura de ayer a las 6:00 p. m.)
+  const pastCutoffs = realRecords.filter((item) => {
+    const cutoff = item.cutoffDate || item.CutoffDate || '';
+    return cutoff && cutoff < todayPeru;
+  });
+
+  const friendlyLower = getFriendlyZoneName(zoneObj).toLowerCase();
+  const zoneMatch = pastCutoffs.find((item) => {
+    const notes = String(item?.notes || item?.Notes || '').toLowerCase();
+    if (zoneObj.id === 'chupaca') {
+      return notes.includes('chupaca') || notes.includes('observatorio igp');
+    }
+    return notes.includes(friendlyLower);
+  });
+
+  return zoneMatch || pastCutoffs[0] || null;
+}
+
+function AnimatedStatusIcon({ riskCode, FallbackIcon }) {
+  if (riskCode === 'SAFE') {
+    return (
+      <svg
+        className="w-8 h-8 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="10" className="check-circle-draw" />
+        <path d="m9 12 2 2 4-4" className="check-tick-draw" />
+      </svg>
+    );
+  }
+  if (!FallbackIcon) return null;
+  const animClass =
+    riskCode === 'SEVERE'
+      ? 'snowflake-enter'
+      : riskCode === 'PREVENTIVE'
+        ? 'warn-shake-once'
+        : '';
+  return <FallbackIcon className={`w-8 h-8 shrink-0 ${animClass}`} aria-hidden="true" />;
+}
 
 export default function PredictEvening() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const {
+    selectedZoneId,
+    setSelectedZoneId,
+    selectedZone,
+    stationWeather,
+    isOnline,
+    refreshCorridorWeather,
+    demoState
+  } = useStation();
 
-  const [formData, setFormData] = useState(INITIAL_FORM);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState(null);
-  const [result, setResult] = useState(null);
+  const [showZonePicker, setShowZonePicker] = useState(false);
+  const [showWhy, setShowWhy] = useState(false);
+  const [expandedRecId, setExpandedRecId] = useState(null);
+  const [expandedGlossaryKey, setExpandedGlossaryKey] = useState(null);
+  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showEarlyEstimate, setShowEarlyEstimate] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Open-Meteo & Zone Coverage States
-  const [selectedZone, setSelectedZone] = useState('chupaca');
-  const [syncingWeather, setSyncingWeather] = useState(false);
-  const [liveSyncBanner, setLiveSyncBanner] = useState(null);
-  const [showExcludedZones, setShowExcludedZones] = useState(false);
-  const [selectedExcludedZone, setSelectedExcludedZone] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [predictionEntry, setPredictionEntry] = useState(null);
+  const [dawnEntry, setDawnEntry] = useState(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const inFlightKeyRef = useRef(null);
+  const { reducedMotion } = useMotionSettings();
+  const [canCountUp, setCanCountUp] = useState(() => {
+    try {
+      return sessionStorage.getItem('qasa_temp_counted_zone') !== selectedZoneId;
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
-    if (location.state?.weather) {
-      const w = location.state.weather;
-      const z = location.state.zone;
-      setFormData((prev) => ({
-        ...prev,
-        airTemp18: w.TT_18 !== undefined ? String(w.TT_18) : prev.airTemp18,
-        relativeHumidity18: w.HR_18 !== undefined ? String(w.HR_18) : prev.relativeHumidity18,
-        pressure18: w.PP_18 !== undefined ? String(w.PP_18) : prev.pressure18,
-        windSpeed18: w.FF_18 !== undefined ? String(w.FF_18) : prev.windSpeed18,
-        windDirection18: w.DD_18 !== undefined ? String(w.DD_18) : prev.windDirection18,
-        minTempToday: w.T_min_today !== undefined ? String(w.T_min_today) : prev.minTempToday,
-        rrAfternoon: w.RR_afternoon !== undefined ? String(w.RR_afternoon) : '0.0',
-        date: w.date || new Date().toISOString().split('T')[0],
-        notes: `Punto de monitoreo: ${z?.name || 'Estación'} (${z?.elevation || ''} msnm). Sincronizado desde Mapa Interactivo.`
-      }));
-      if (z?.id) {
-        setSelectedZone(z.id);
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!showZonePicker) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowZonePicker(false);
       }
-      setMessage({
-        type: 'success',
-        text: `Datos agrometeorológicos sincronizados exitosamente desde el Mapa Interactivo: ${z?.name || 'Estación'}.`
-      });
-    } else if (location.state?.prefill) {
-      setFormData((prev) => ({
-        ...prev,
-        ...location.state.prefill
-      }));
-      setMessage({
-        type: 'info',
-        text: 'Datos cargados automáticamente desde el Explorador de Huancayo.'
-      });
-    }
-  }, [location.state]);
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  // Norman & Shneiderman: Dynamic Dew Point & Depression calculation (Instant Feedback)
-  const dewPointAnalysis = useMemo(() => {
-    const temp = parseFloat(formData.airTemp18);
-    const rh = parseFloat(formData.relativeHumidity18);
-
-    if (isNaN(temp) || isNaN(rh) || rh <= 0 || rh > 100) {
-      return null;
-    }
-
-    // Magnus-Tetens approximation
-    const a = 17.27;
-    const b = 237.7;
-    const alpha = (a * temp) / (b + temp) + Math.log(rh / 100);
-    const td = (b * alpha) / (a - alpha);
-    const depression = temp - td;
-
-    let condition = 'safe';
-    let label = 'Punto de Rocío Seguro';
-    let advice = 'Humedad y temperatura lejos del punto de congelación.';
-    let badgeClass = 'text-emerald-400 bg-emerald-950/60 border-emerald-500/30';
-
-    if (td <= 0 && depression <= 2.5) {
-      condition = 'white-frost';
-      label = '⚠️ Riesgo Inminente de Helada Blanca (Escarcha)';
-      advice =
-        'El vapor condensará y se congelará directamente sobre las superficies expuestas. Formación de escarcha superficial por debajo de 0 °C.';
-      badgeClass = 'text-amber-300 bg-amber-950/70 border-amber-500/40 animate-pulse';
-    } else if (td < 0 && rh < 48) {
-      condition = 'black-frost';
-      label = '🚨 Riesgo Extremo de Helada Negra (Seca)';
-      advice =
-        'Aire extremadamente seco sin escarcha visible. Descenso térmico severo con alto gradiente de radiación terrestre.';
-      badgeClass = 'text-red-300 bg-red-950/80 border-red-500/50 animate-pulse';
-    } else if (td <= 2.0) {
-      condition = 'cold-warning';
-      label = '❄️ Condición Térmica Muy Fría';
-      advice = 'Vigilancia de temperaturas en cotas bajas y hondonadas del valle.';
-      badgeClass = 'text-cyan-300 bg-cyan-950/60 border-cyan-500/30';
-    }
-
-    return {
-      dewPoint: td.toFixed(1),
-      depression: depression.toFixed(1),
-      condition,
-      label,
-      advice,
-      badgeClass
     };
-  }, [formData.airTemp18, formData.relativeHumidity18]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showZonePicker]);
 
-  // Shneiderman Rule 2: 1-Click Evaluator Preset Shortcuts
-  const applyPreset = (preset) => {
-    setFormData({
-      airTemp18: String(preset.data.airTemp18),
-      relativeHumidity18: String(preset.data.relativeHumidity18),
-      pressure18: preset.data.pressure18 ? String(preset.data.pressure18) : '',
-      windSpeed18: preset.data.windSpeed18 ? String(preset.data.windSpeed18) : '',
-      windDirection18: preset.data.windDirection18 ? String(preset.data.windDirection18) : '',
-      minTempToday: preset.data.minTempToday ? String(preset.data.minTempToday) : '',
-      rrAfternoon: preset.data.rrAfternoon !== undefined ? String(preset.data.rrAfternoon) : '0.0',
-      date: preset.data.date || new Date().toISOString().split('T')[0],
-      notes: preset.data.notes || ''
-    });
-    setLiveSyncBanner(null);
-    setMessage({
-      type: 'info',
-      text: `Escenario de prueba cargado: "${preset.shortTitle}"`
-    });
-  };
+  const timeWindow = useMemo(() => getTimeWindowPeru(nowMs), [nowMs]);
+  const { period, countdown } = timeWindow;
+  const friendlyZoneName = getFriendlyZoneName(selectedZone);
 
-  // Nielsen H3: User Control & Freedom (Reset)
-  const handleResetForm = () => {
-    setFormData({
-      airTemp18: '',
-      relativeHumidity18: '',
-      pressure18: '688.0',
-      windSpeed18: '1.5',
-      windDirection18: '270.0',
-      minTempToday: '3.0',
-      rrAfternoon: '0.0',
-      date: new Date().toISOString().split('T')[0],
-      notes: ''
-    });
-    setResult(null);
-    setMessage({
-      type: 'info',
-      text: 'Formulario restablecido a valores limpios.'
-    });
-  };
+  const loadTodayForecast = useCallback(
+    async (zoneId, { forceEarlyProjection = false } = {}) => {
+      const flightKey = `${zoneId}-${forceEarlyProjection}`;
+      if (inFlightKeyRef.current === flightKey) return;
+      inFlightKeyRef.current = flightKey;
+      setLoading(true);
+      setErrorMsg(null);
 
-  // Shneiderman Shortcuts & Norman Feedback: Live Weather Sync
-  const handleSyncLiveWeather = async () => {
-    setSyncingWeather(true);
-    setSelectedExcludedZone(null);
-    setMessage(null);
-    try {
-      const liveData = await weatherService.getLiveWeatherForZone(selectedZone);
+      const todayPeru = getTodayPeruISO();
+      const currentWindow = getTimeWindowPeru();
+      const zoneObj =
+        MANTARO_CORRIDOR_ZONES.find((z) => z.id === zoneId) || MANTARO_CORRIDOR_ZONES[0];
+      const cacheMap = getCachedTodayPredictions();
+      const cachedForZone = cacheMap[zoneId] || cacheMap._latest || null;
 
-      setFormData({
-        airTemp18: String(liveData.TT_18),
-        relativeHumidity18: String(liveData.HR_18),
-        pressure18: String(liveData.PP_18),
-        windSpeed18: String(liveData.FF_18),
-        windDirection18: String(liveData.DD_18),
-        minTempToday: String(liveData.T_min_today),
-        rrAfternoon: String(liveData.RR_afternoon || 0.0),
-        date: liveData.date,
-        notes: `Sincronizado vía Open-Meteo para ${liveData.zone.name} (${liveData.elevation} msnm). ${liveData.notation}`
-      });
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (cachedForZone) {
+          setPredictionEntry({ ...cachedForZone, fromOfflineCache: true });
+        }
+        setErrorMsg(TEXTOS.hoy.sinConexionError);
+        setLoading(false);
+        inFlightKeyRef.current = null;
+        return;
+      }
 
-      setLiveSyncBanner({
-        zoneName: liveData.zone.name,
-        elevation: liveData.elevation,
-        data: liveData
-      });
+      try {
+        if (currentWindow.period !== 'EVENING' && !forceEarlyProjection) {
+          const history = await frostPredictionService.getPredictionHistory().catch(() => []);
+          const savedDawn = findSavedDawnForecast(history, todayPeru, zoneObj);
 
-      setMessage({
-        type: 'success',
-        text: `Datos meteorológicos en vivo sincronizados para ${liveData.zone.name}.`
-      });
-    } catch (err) {
-      console.error('[Open-Meteo Error]', err);
-      setMessage({
-        type: 'error',
-        text: `Error al consultar Open-Meteo: ${err.message}`
-      });
-    } finally {
-      setSyncingWeather(false);
-    }
-  };
+          if (savedDawn) {
+            const entry = mapHistoryItemToEntry(savedDawn, { isYesterday: true });
+            setDawnEntry(entry);
+            setPredictionEntry(entry);
+            setLoading(false);
+            inFlightKeyRef.current = null;
+            return;
+          }
 
-  const handleSelectExcludedZone = (exZone) => {
-    setSelectedExcludedZone(exZone);
-  };
+          if (currentWindow.period === 'DAYTIME') {
+            setDawnEntry(cachedForZone || null);
+            setPredictionEntry(cachedForZone || null);
+            setLoading(false);
+            inFlightKeyRef.current = null;
+            return;
+          }
+        }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setMessage(null);
+        const weatherData =
+          stationWeather[zoneId] || (await weatherService.getLiveWeatherForZone(zoneId));
+        const payload = {
+          airTemp18: weatherData.TT_18,
+          relativeHumidity18: weatherData.HR_18,
+          pressure18: weatherData.PP_18,
+          windSpeed18: weatherData.FF_18,
+          windDirection18: weatherData.DD_18,
+          minTempToday: weatherData.T_min_today,
+          date: weatherData.date || todayPeru,
+          notes: `${TEXTOS.hoy.titulo} · ${getFriendlyZoneName(zoneObj)}`
+        };
 
-    // Validation (Norman Error Prevention)
-    if (!formData.airTemp18 || isNaN(Number(formData.airTemp18))) {
-      setMessage({ type: 'error', text: 'Ingrese una temperatura válida a las 18:00 h.' });
-      return;
-    }
-    if (!formData.relativeHumidity18 || isNaN(Number(formData.relativeHumidity18))) {
-      setMessage({ type: 'error', text: 'Ingrese una humedad relativa válida (0 - 100%).' });
-      return;
-    }
+        const res = await frostPredictionService.predictEvening(payload);
+        const entry = {
+          result: res,
+          inputs: {
+            ...payload,
+            rrAfternoon: weatherData.RR_afternoon ?? 0
+          },
+          savedAt: new Date().toISOString(),
+          isYesterday: false,
+          isEarlyProjection: currentWindow.period !== 'EVENING'
+        };
 
-    setLoading(true);
-    try {
-      const payload = {
-        airTemp18: parseFloat(formData.airTemp18),
-        relativeHumidity18: parseFloat(formData.relativeHumidity18),
-        pressure18: formData.pressure18 ? parseFloat(formData.pressure18) : null,
-        windSpeed18: formData.windSpeed18 ? parseFloat(formData.windSpeed18) : null,
-        windDirection18: formData.windDirection18 ? parseFloat(formData.windDirection18) : null,
-        minTempToday: formData.minTempToday ? parseFloat(formData.minTempToday) : null,
-        date: formData.date || new Date().toISOString().split('T')[0],
-        notes: formData.notes
-      };
+        saveCachedTodayPrediction(zoneId, entry);
+        saveCachedTodayPrediction('_latest', entry);
+        setPredictionEntry(entry);
+      } catch {
+        if (cachedForZone) {
+          setPredictionEntry({ ...cachedForZone, fromOfflineCache: true });
+        }
+        setErrorMsg(TEXTOS.hoy.errorActualizar);
+      } finally {
+        setLoading(false);
+        inFlightKeyRef.current = null;
+      }
+    },
+    [stationWeather]
+  );
 
-      const res = await frostPredictionService.predictEvening(payload);
-      setResult(res);
-      setMessage({
-        type: 'success',
-        text: `¡Pronóstico generado exitosamente! Registrado con ID #${res.id || 'N/A'}.`
-      });
-    } catch (err) {
-      console.error(err);
-      setMessage({
-        type: 'error',
-        text: err.message || 'Error al comunicarse con el servicio de pronóstico.'
-      });
-    } finally {
+  useEffect(() => {
+    if (demoState.active) {
       setLoading(false);
+      setErrorMsg(null);
+      return;
+    }
+
+    if (location.state?.zone?.id && location.state.zone.id !== selectedZoneId) {
+      setSelectedZoneId(location.state.zone.id);
+      return;
+    }
+
+    loadTodayForecast(selectedZoneId, { forceEarlyProjection: showEarlyEstimate });
+  }, [
+    demoState.active,
+    selectedZoneId,
+    location.state,
+    setSelectedZoneId,
+    loadTodayForecast,
+    showEarlyEstimate
+  ]);
+
+  const handleSelectZone = async (zoneId) => {
+    setShowZonePicker(false);
+    if (zoneId !== selectedZoneId) {
+      setCanCountUp(true);
+    }
+    setSelectedZoneId(zoneId);
+    if (!demoState.active) {
+      await loadTodayForecast(zoneId, {
+        forceEarlyProjection: period === 'EVENING' || showEarlyEstimate
+      });
     }
   };
 
-  // Nielsen H3: Copy Summary to Clipboard
+  const handleRetry = () => {
+    refreshCorridorWeather();
+    loadTodayForecast(selectedZoneId, {
+      forceEarlyProjection: period === 'EVENING' || showEarlyEstimate
+    });
+  };
+
+  const activeEntry = useMemo(() => {
+    if (demoState.active) {
+      if (demoState.loading || !demoState.result) return null;
+      return {
+        result: demoState.result,
+        inputs: demoState.preset?.data || null,
+        savedAt: demoState.result.createdAt,
+        isYesterday: false,
+        isEarlyProjection: false,
+        isDemo: true
+      };
+    }
+    return predictionEntry;
+  }, [demoState, predictionEntry]);
+
+  const isCardLoading = demoState.active ? demoState.loading : loading;
+  const activeResult = activeEntry?.result || null;
+  const activeInputs = activeEntry?.inputs || null;
+  const activeRisk = activeResult ? getRiskFromTemp(activeResult.predictedTminC) : null;
+  const RiskIcon = activeRisk?.icon;
+
+  // Sin riesgo muestra máximo 2 recomendaciones; Precaución / Helada probable hasta 3
+  const maxRecommendations = activeRisk?.code === 'SAFE' ? 2 : 3;
+  const recomendaciones = useMemo(
+    () => (activeRisk ? getRecomendacionesPorNivel(activeRisk.code).slice(0, maxRecommendations) : []),
+    [activeRisk, maxRecommendations]
+  );
+
+  const isDawnActive = !demoState.active && period === 'DAWN' && !activeEntry?.isEarlyProjection;
+
+  const periodSmallLabel = isDawnActive
+    ? TEXTOS.riesgo.etiquetaEstaMadrugada
+    : TEXTOS.riesgo.etiquetaEstaNoche;
+
+  const answerTitle = useMemo(() => {
+    if (!activeRisk) return '';
+    return isDawnActive
+      ? TEXTOS.riesgo.titularEstaMadrugada[activeRisk.code]
+      : TEXTOS.riesgo.titularEstaNoche[activeRisk.code];
+  }, [activeRisk, isDawnActive]);
+
+  const dataOriginPill = useMemo(() => {
+    if (activeEntry?.isDemo) {
+      return TEXTOS.hoy.conDatosPildora('ejemplo', TEXTOS.app.horaClaveLectura);
+    }
+    if (period === 'DAWN' || activeEntry?.isYesterday) {
+      return TEXTOS.hoy.conDatosPildora('ayer', TEXTOS.app.horaClaveLectura);
+    }
+    const todayPeru = getTodayPeruISO();
+    const cutoff = activeResult?.cutoffDate;
+    if (cutoff && cutoff !== todayPeru) {
+      return TEXTOS.hoy.conDatosPildora(formatDateDDMMYYYY(cutoff), TEXTOS.app.horaClaveLectura);
+    }
+    return TEXTOS.hoy.conDatosPildora('hoy', TEXTOS.app.horaClaveLectura);
+  }, [activeEntry, activeResult?.cutoffDate, period]);
+
+  const whatCanHappen = activeRisk ? TEXTOS.riesgo.quePuedePasar[activeRisk.code] : '';
+
+  const cutoffFormatted = activeResult?.cutoffDate
+    ? `${formatDateShort(`${activeResult.cutoffDate}T12:00:00-05:00`)}, ${TEXTOS.app.horaClaveLectura}`
+    : dataOriginPill;
+
+  const modalRiskChips = [
+    {
+      def: RISK_DEFINITIONS.SEVERE,
+      text: `${TEXTOS.mapa.heladaCorta} ≤${NBSP}${formatThresholdTemp(FROST_RISK_THRESHOLDS.SEVERE_MAX_C)}`
+    },
+    {
+      def: RISK_DEFINITIONS.PREVENTIVE,
+      text: `${TEXTOS.riesgo.precaucion} ≤${NBSP}${formatThresholdTemp(FROST_RISK_THRESHOLDS.PREVENTIVE_MAX_C)}`
+    },
+    {
+      def: RISK_DEFINITIONS.SAFE,
+      text: `${TEXTOS.riesgo.sinRiesgo} >${NBSP}${formatThresholdTemp(FROST_RISK_THRESHOLDS.PREVENTIVE_MAX_C)}`
+    }
+  ];
+
   const handleCopySummary = () => {
-    if (!result) return;
-    const summaryText = `🛡️ FICHA DE MITIGACIÓN TÉRMICA - VALLE DEL MANTARO
-📅 Diana: ${result.targetDate || 'Madrugada D+1'} (05:30 h)
-🌡️ T. Mínima Pronosticada: ${result.predictedTminC?.toFixed(2)} °C
-🚨 Nivel de Alerta: ${result.alertLevel}
-🔬 Detalle del Cálculo:
-  • Estimación Base (Temperatura): ${result.baseRidgeC?.toFixed(2)} °C
-  • Ajuste por Viento y Humedad: ${result.residualRfC?.toFixed(2)} °C
-🛡️ Recomendaciones para Proteger tus Cultivos:
-  - Riego preventivo por aspersión: Iniciar a las 02:00 AM (el agua al congelarse desprende calor y protege las hojas).
-  - Cobertura térmica: Colocar mantas agryl o cubiertas antes del anochecer en zonas bajas.
-ℹ️ Sistema Mantaro Frost Alert • Observatorio Huancayo IGP (3,314 msnm)`;
+    if (!activeResult || !activeRisk) return;
+    const summaryText = TEXTOS.hoy.resumenWhatsApp({
+      zona: friendlyZoneName,
+      titular: answerTitle,
+      temp: formatTemp(activeResult.predictedTminC, 1),
+      acciones: recomendaciones.map((r) => r.texto)
+    });
 
     navigator.clipboard.writeText(summaryText);
     setCopied(true);
-    setTimeout(() => setCopied(false), 3000);
+    setTimeout(() => setCopied(false), 2000);
   };
+
+  const savedAtRef = activeEntry?.savedAt || null;
+  const dawnFallback = dawnEntry || activeEntry;
+  const isDaytimeSummaryOnly = !demoState.active && period === 'DAYTIME' && !showEarlyEstimate;
+
+  useEffect(() => {
+    if (
+      !isCardLoading &&
+      !isDaytimeSummaryOnly &&
+      activeResult?.predictedTminC != null &&
+      !activeEntry?.fromOfflineCache &&
+      !reducedMotion &&
+      canCountUp
+    ) {
+      try {
+        sessionStorage.setItem('qasa_temp_counted_zone', selectedZoneId);
+      } catch {
+        // Ignorar errores de almacenamiento
+      }
+    }
+  }, [
+    isCardLoading,
+    isDaytimeSummaryOnly,
+    activeResult?.predictedTminC,
+    activeEntry?.fromOfflineCache,
+    reducedMotion,
+    canCountUp,
+    selectedZoneId
+  ]);
+
+  const displayedTmin = useCountUpTemp(activeResult?.predictedTminC, {
+    enabled:
+      !reducedMotion &&
+      !isCardLoading &&
+      !isDaytimeSummaryOnly &&
+      !activeEntry?.fromOfflineCache &&
+      canCountUp &&
+      activeResult?.predictedTminC != null,
+    triggerKey: `${selectedZoneId}`
+  });
+  const dividerColor = activeRisk
+    ? `color-mix(in srgb, ${activeRisk.borderToken} 28%, transparent)`
+    : 'var(--color-border)';
+
+  // Botón compacto "Cambiar zona" a la derecha del encabezado de página
+  const zoneSelector = (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setShowZonePicker((prev) => !prev)}
+        aria-expanded={showZonePicker}
+        aria-haspopup="dialog"
+        className="min-h-11 px-3 py-2 rounded-lg bg-surface border border-line hover:bg-brand-soft inline-flex items-center gap-2 text-label font-bold text-ink transition-colors cursor-pointer"
+      >
+        <MapPin className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+        <span>{TEXTOS.acciones.cambiarZona}</span>
+        <ChevronDown
+          className={`w-4 h-4 text-ink-muted shrink-0 chevron-rotate ${
+            showZonePicker ? 'is-open' : ''
+          }`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {showZonePicker && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-ink/50 md:bg-transparent"
+            onClick={() => setShowZonePicker(false)}
+            aria-hidden="true"
+          />
+
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={TEXTOS.hoy.elegirZonaTitulo}
+            className="fixed inset-x-0 bottom-0 top-10 z-50 rounded-t-2xl border-t border-line bg-surface p-4 flex flex-col gap-3 overflow-y-auto md:absolute md:inset-auto md:top-full md:left-0 lg:left-auto lg:right-0 md:mt-2 md:w-80 md:max-h-96 md:rounded-xl md:border md:p-4"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
+              <div>
+                <h2 className="text-card font-bold text-ink">{TEXTOS.hoy.elegirZonaTitulo}</h2>
+                <p className="text-label text-ink-muted">{TEXTOS.hoy.zonasSugeridas}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowZonePicker(false)}
+                aria-label={TEXTOS.acciones.cerrarLista}
+                className="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-brand-soft cursor-pointer"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              {MANTARO_CORRIDOR_ZONES.map((zone) => {
+                const isSelected = zone.id === selectedZoneId;
+                const zoneLabel = getFriendlyZoneName(zone);
+                return (
+                  <button
+                    key={zone.id}
+                    type="button"
+                    onClick={() => handleSelectZone(zone.id)}
+                    className={`min-h-11 p-3 text-left rounded-xl border flex items-center justify-between gap-2 interactive-press cursor-pointer ${
+                      isSelected
+                        ? 'bg-brand-soft border-brand text-brand font-bold'
+                        : 'bg-bg border-line text-ink hover:bg-brand-soft font-normal'
+                    }`}
+                  >
+                    <div>
+                      <div className="text-body font-bold">{zoneLabel}</div>
+                      <div className="text-label text-ink-muted">
+                        {zone.province} · {zone.department}
+                      </div>
+                    </div>
+                    {isSelected && <Check className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
 
   return (
     <PageContainer
-      title="Pronóstico de Heladas (Atardecer 6:00 PM)"
-      subtitle="Lectura clave de las 6:00 PM • Calibrado para los campos agrícolas del Valle del Mantaro (3,150 – 3,450 msnm)"
+      title={TEXTOS.hoy.titulo}
+      subtitle={TEXTOS.hoy.subtitulo}
+      actions={zoneSelector}
     >
-      {/* =========================================================================
-          EJEMPLOS Y ATAJOS DE PRUEBA RÁPIDA (1 CLIC)
-         ========================================================================= */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-          <div className="flex items-center gap-2">
-            <Award className="w-4 h-4 text-emerald-600" />
-            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Ejemplos Rápidos (1 Clic)
-            </span>
-          </div>
-          <span className="text-[11px] text-emerald-700 font-semibold">
-            Prueba casos reales al instante
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {PRESET_SCENARIOS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(preset)}
-              className={`p-3 text-left rounded-lg border transition-all cursor-pointer group flex flex-col justify-between ${preset.badgeClass}`}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-bold text-slate-900">
-                  {preset.shortTitle}
-                </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-bold bg-white/80 border border-current">
-                  {preset.targetTemp}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-600 mt-1 line-clamp-2 leading-relaxed">
-                {preset.description}
-              </p>
-            </button>
-          ))}
-
-          {/* 4th Shortcut: Live Weather Sync */}
-          <button
-            type="button"
-            onClick={handleSyncLiveWeather}
-            disabled={syncingWeather}
-            className="p-3 text-left rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-emerald-900 transition-all cursor-pointer group flex flex-col justify-between shadow-xs"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <Radio className={`w-3.5 h-3.5 text-emerald-600 ${syncingWeather ? 'animate-spin' : 'animate-pulse'}`} />
-                📡 Clima en Vivo (Huancayo)
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                Satélite
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-600 mt-1 line-clamp-2 leading-relaxed">
-              Descarga el clima actual en el valle directo del satélite meteorológico.
-            </p>
-          </button>
-        </div>
-      </div>
-
-      {/* =========================================================================
-          NORMAN PHYSICAL CONSTRAINTS: CORRIDOR VALIDATION & EXCLUSION LIMITS
-         ========================================================================= */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-emerald-600" />
-            <h2 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Zona de Cobertura: Valle del Mantaro
-            </h2>
-          </div>
-          <span className="text-[11px] text-emerald-700 font-mono font-semibold">
-            Altitud válida: 3,150 – 3,450 msnm
-          </span>
-        </div>
-
-        {/* 4 Valid Corridor Zones Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          {MANTARO_CORRIDOR_ZONES.map((zone) => {
-            const isSelected = selectedZone === zone.id;
-            return (
-              <button
-                key={zone.id}
-                type="button"
-                onClick={() => {
-                  setSelectedZone(zone.id);
-                  setSelectedExcludedZone(null);
-                }}
-                className={`p-2.5 text-left rounded-lg border transition-all cursor-pointer relative ${
-                  isSelected
-                    ? 'border-emerald-400 bg-emerald-50 text-emerald-950 shadow-xs ring-1 ring-emerald-400'
-                    : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={`text-xs font-bold ${isSelected ? 'text-emerald-900' : 'text-slate-800'}`}>
-                    {zone.name}
-                  </span>
-                  {zone.isReference && (
-                    <span className="text-[9px] bg-emerald-100 border border-emerald-300 text-emerald-800 px-1 py-0.5 rounded font-mono font-semibold">
-                      IGP REF
-                    </span>
+      {/* Aviso humano sin conexión o error (con fecha y hora del último pronóstico) */}
+      {!demoState.active && errorMsg && (
+        <section
+          role="status"
+          className="bg-surface border border-line rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-2 text-label text-ink">
+            {!isOnline ? (
+              <WifiOff className="w-5 h-5 text-brand shrink-0 mt-1" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="w-5 h-5 text-brand shrink-0 mt-1" aria-hidden="true" />
+            )}
+            <div className="space-y-1">
+              <p className="font-bold text-ink">{errorMsg}</p>
+              {activeEntry?.savedAt && (
+                <p className="text-ink-muted">
+                  {TEXTOS.hoy.ultimoRegistroGuardado(
+                    formatDateDDMMYYYY(activeEntry.savedAt),
+                    formatTime12h(activeEntry.savedAt)
                   )}
-                </div>
-                <div className="text-[11px] font-mono text-emerald-700 font-semibold mt-1">
-                  {zone.elevation} msnm
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Collapsible Excluded Zones Accordion */}
-        <div className="border border-slate-200 rounded-lg overflow-hidden bg-slate-50">
-          <button
-            type="button"
-            onClick={() => setShowExcludedZones((prev) => !prev)}
-            className="w-full px-3.5 py-2 flex items-center justify-between text-left hover:bg-slate-100 transition-colors cursor-pointer"
-          >
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span className="text-xs font-medium text-slate-700">
-                ¿Por qué este pronóstico solo aplica al valle y no a la puna o selva?
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 text-slate-500">
-              <span className="text-[11px]">
-                {showExcludedZones ? 'Ocultar' : 'Ver explicación'}
-              </span>
-              {showExcludedZones ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
+                </p>
               )}
             </div>
-          </button>
-
-          {showExcludedZones && (
-            <div className="p-3 border-t border-slate-200 space-y-2 bg-white">
-              <p className="text-xs text-slate-600">
-                El modelo fue entrenado con datos de la estación del Observatorio IGP Huancayo (3,314 msnm). En altitudes mayores a 3,700 msnm (puna) o en la selva, el clima, la presión y los vientos son muy diferentes a los del fondo del valle:
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
-                {EXCLUDED_ZONES.map((exZone) => (
-                  <button
-                    key={exZone.id}
-                    type="button"
-                    onClick={() => handleSelectExcludedZone(exZone)}
-                    className="p-2.5 text-left rounded-lg border border-red-200 bg-red-50/60 hover:bg-red-100/70 transition-all text-xs text-slate-700 cursor-pointer"
-                  >
-                    <div className="font-bold text-red-800 flex items-center justify-between">
-                      <span>{exZone.name}</span>
-                      <span className="text-[10px] font-mono text-red-600">{exZone.altitudeRange}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 mt-1 line-clamp-2">
-                      {exZone.reason}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Visual Live Synchronization Banner */}
-      {liveSyncBanner && (
-        <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/90 shadow-xs space-y-2 relative">
-          <button
+          </div>
+          <Button
             type="button"
-            onClick={() => setLiveSyncBanner(null)}
-            className="absolute top-2.5 right-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-            title="Cerrar banner"
+            variant="primary"
+            size="sm"
+            icon={RefreshCw}
+            onClick={handleRetry}
+            className="self-start sm:self-auto shrink-0"
           >
-            <X className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center gap-2">
-            <Radio className="w-4 h-4 text-emerald-600 animate-pulse" />
-            <h3 className="text-xs font-bold text-emerald-900">
-              Datos meteorológicos en vivo sincronizados para {liveSyncBanner.zoneName} ({liveSyncBanner.elevation} msnm)
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 pt-1">
-            <div className="bg-white p-2 rounded border border-emerald-200 text-left">
-              <span className="text-[10px] text-slate-500 uppercase block font-semibold">TT 18:00</span>
-              <span className="text-sm font-mono font-bold text-slate-900">{liveSyncBanner.data.TT_18} °C</span>
-            </div>
-            <div className="bg-white p-2 rounded border border-emerald-200 text-left">
-              <span className="text-[10px] text-slate-500 uppercase block font-semibold">HR 18:00</span>
-              <span className="text-sm font-mono font-bold text-slate-900">{liveSyncBanner.data.HR_18} %</span>
-            </div>
-            <div className="bg-white p-2 rounded border border-emerald-200 text-left">
-              <span className="text-[10px] text-slate-500 uppercase block font-semibold">PP 18:00</span>
-              <span className="text-sm font-mono font-bold text-slate-900">{liveSyncBanner.data.PP_18} hPa</span>
-            </div>
-            <div className="bg-white p-2 rounded border border-emerald-200 text-left">
-              <span className="text-[10px] text-slate-500 uppercase block font-semibold">FF 18:00</span>
-              <span className="text-sm font-mono font-bold text-slate-900">{liveSyncBanner.data.FF_18} m/s</span>
-            </div>
-            <div className="bg-white p-2 rounded border border-emerald-200 text-left">
-              <span className="text-[10px] text-slate-500 uppercase block font-semibold">Tmin Hoy</span>
-              <span className="text-sm font-mono font-bold text-slate-900">{liveSyncBanner.data.T_min_today} °C</span>
-            </div>
-            <div className="bg-white p-2 rounded border border-emerald-200 text-left">
-              <span className="text-[10px] text-slate-500 uppercase block font-semibold">Lluvia Tarde</span>
-              <span className="text-sm font-mono font-bold text-slate-900">{liveSyncBanner.data.RR_afternoon || 0} mm</span>
-            </div>
-          </div>
-        </div>
+            {TEXTOS.acciones.reintentar}
+          </Button>
+        </section>
       )}
 
-      {message && (
-        <FormMessage
-          type={message.type}
-          message={message.text}
-          onClose={() => setMessage(null)}
-        />
-      )}
-
-      {/* =========================================================================
-          NORMAN NATURAL MAPPING: CHRONOLOGICAL DIURNAL CYCLE (4 STAGES)
-         ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Form structured in chronological stages */}
-        <div className="lg:col-span-7 space-y-4">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* ETAPA 1: AMANECER DE HOY (00:00 - 07:00 h) */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs text-left">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xs">
-                    1
-                  </div>
-                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sunrise className="w-3.5 h-3.5 text-indigo-600" />
-                    Etapa 1: Amanecer de Hoy (Madrugada Anterior)
-                  </h3>
-                </div>
-                <span className="text-[11px] text-indigo-700 font-medium">
-                  Calor acumulado en el suelo
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <InputField
-                  id="minTempToday"
-                  name="minTempToday"
-                  label="Temperatura Más Fría de Hoy (Amanecer)"
-                  unit="°C"
-                  type="number"
-                  step="0.1"
-                  min="-20"
-                  max="35"
-                  value={formData.minTempToday}
-                  onChange={handleInputChange}
-                  helperText="Termómetro de mínima al amanecer."
-                  farmerExplanation="Mide qué tan frío amaneció el suelo hoy. Si ya estuvo cerca de 0°C, la tierra absorbió menos calor y la siguiente helada será más severa."
-                />
-
-                <InputField
-                  id="date"
-                  name="date"
-                  label="Fecha de Hoy"
-                  type="date"
-                  value={formData.date}
-                  onChange={handleInputChange}
-                  helperText="Época del año (mes y día)."
-                  farmerExplanation="En el valle del Mantaro el mayor riesgo ocurre entre mayo y agosto (temporada seca con cielo despejado y noches heladas)."
-                />
-              </div>
-            </div>
-
-            {/* ETAPA 2: TARDE DE HOY (12:00 - 18:00 h) */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs text-left">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-md bg-amber-50 text-amber-700 flex items-center justify-center font-bold text-xs">
-                    2
-                  </div>
-                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sun className="w-3.5 h-3.5 text-amber-600" />
-                    Etapa 2: Tarde de Hoy (12:00 PM a 6:00 PM)
-                  </h3>
-                </div>
-                <span className="text-[11px] text-amber-700 font-medium">
-                  Lluvia y humedad de la tarde
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <InputField
-                  id="rrAfternoon"
-                  name="rrAfternoon"
-                  label="Lluvia de la Tarde (12:00 a 6:00 PM)"
-                  unit="mm"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="150"
-                  value={formData.rrAfternoon}
-                  onChange={handleInputChange}
-                  helperText="Lluvia caída durante la tarde."
-                  farmerExplanation="Si llovió en la tarde, el suelo húmedo retiene calor por evaporación y reduce drásticamente el riesgo de helada por radiación."
-                />
-
-                <InputField
-                  id="notes"
-                  name="notes"
-                  label="Lugar o Parcela Monitoreada"
-                  type="text"
-                  placeholder="Ej. Estación Huancayo - Chupaca (3,314 msnm)"
-                  value={formData.notes}
-                  onChange={handleInputChange}
-                  helperText="Identificador del punto de observación."
-                  farmerExplanation="Indique la ubicación o altitud para adaptar las recomendaciones de protección térmica."
-                />
-              </div>
-            </div>
-
-            {/* ETAPA 3: CORTE VESPERTINO CLAVE (18:00 h) */}
-            <div className="bg-white border-2 border-emerald-300 rounded-xl p-4 shadow-xs text-left space-y-3">
-              <div className="flex items-center justify-between border-b border-emerald-200 pb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-800 flex items-center justify-center font-bold text-xs">
-                    3
-                  </div>
-                  <h3 className="text-xs font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-emerald-700" />
-                    Etapa 3: Mediciones de las 6:00 PM (Al Atardecer)
-                  </h3>
-                </div>
-                <span className="text-[11px] font-bold text-emerald-800 font-mono bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  Lectura Principal
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <InputField
-                  id="airTemp18"
-                  name="airTemp18"
-                  label="Temperatura del Aire a las 6:00 PM"
-                  unit="°C"
-                  type="number"
-                  step="0.01"
-                  min="-20"
-                  max="40"
-                  required
-                  value={formData.airTemp18}
-                  onChange={handleInputChange}
-                  helperText="Temperatura al caer la tarde."
-                  farmerExplanation="Si a las 6 de la tarde la temperatura ya está por debajo de 10°C, el enfriamiento nocturno alcanzará el punto de congelación antes del amanecer."
-                />
-
-                <InputField
-                  id="relativeHumidity18"
-                  name="relativeHumidity18"
-                  label="Humedad del Aire a las 6:00 PM"
-                  unit="%"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="100"
-                  required
-                  value={formData.relativeHumidity18}
-                  onChange={handleInputChange}
-                  helperText="Humedad en el ambiente."
-                  farmerExplanation="El vapor de agua actúa como un invernadero natural. Si la humedad es menor a 50%, no hay vapor que retenga el calor y el suelo se enfría a gran velocidad."
-                />
-
-                <InputField
-                  id="pressure18"
-                  name="pressure18"
-                  label="Presión del Aire a las 6:00 PM"
-                  unit="hPa"
-                  type="number"
-                  step="0.1"
-                  min="500"
-                  max="1100"
-                  value={formData.pressure18}
-                  onChange={handleInputChange}
-                  helperText="En Huancayo (3,314 msnm) ronda ~688 hPa."
-                  farmerExplanation="La presión alta andina suele asociarse a cielos completamente despejados y aire seco que facilitan la helada."
-                />
-
-                <InputField
-                  id="windSpeed18"
-                  name="windSpeed18"
-                  label="Velocidad del Viento a las 6:00 PM"
-                  unit="m/s"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="50"
-                  value={formData.windSpeed18}
-                  onChange={handleInputChange}
-                  helperText="Viento en calma (<1.5 m/s) favorece la helada."
-                  farmerExplanation="Si no hay viento, el aire helado más pesado se asienta en el fondo de las chacras (inversión térmica) y congela las plantas."
-                />
-
-                <InputField
-                  id="windDirection18"
-                  name="windDirection18"
-                  label="Dirección del Viento a las 6:00 PM"
-                  unit="° azimut"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="360"
-                  value={formData.windDirection18}
-                  onChange={handleInputChange}
-                  helperText="270° = Oeste, 315° = Noroeste."
-                  farmerExplanation="En el valle, los vientos del oeste y noroeste bajan de las cordilleras secas e intensifican el enfriamiento nocturno."
-                />
-              </div>
-
-              {/* REAL-TIME FEEDBACK: LIVE DEW POINT */}
-              {dewPointAnalysis && (
-                <div className={`p-3 rounded-lg border text-left space-y-1.5 transition-all bg-emerald-50 border-emerald-200 text-emerald-950`}>
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 text-emerald-900">
-                      <Droplets className="w-3.5 h-3.5 text-emerald-700" />
-                      {dewPointAnalysis.label}
-                    </span>
-                    <div className="flex items-center gap-3 font-mono text-xs font-semibold text-emerald-900">
-                      <span>Punto Rocío: <strong>{dewPointAnalysis.dewPoint} °C</strong></span>
-                      <span>Sequedad: <strong>{dewPointAnalysis.depression} °C</strong></span>
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-emerald-800 leading-snug">
-                    {dewPointAnalysis.advice}
+      {/* Ventana 06:00 a 17:59: pronóstico en espera + bloque secundario de la madrugada pasada */}
+      {isDaytimeSummaryOnly ? (
+        <div className="space-y-4 sm:space-y-6">
+          <StaggerBlock index={0}>
+            <section className="rounded-xl border border-brand bg-brand-soft p-4 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <Clock className="w-6 h-6 text-brand shrink-0 mt-1" aria-hidden="true" />
+                <div className="space-y-1">
+                  <h2 className="text-card font-bold text-ink">
+                    {TEXTOS.hoy.listoALas6pm}
+                  </h2>
+                  <p className="text-body font-bold text-brand">
+                    {countdown.text}
                   </p>
                 </div>
-              )}
-            </div>
-
-            {/* Actions: Execute & Reset */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+              </div>
               <Button
                 type="button"
-                variant="outline"
-                size="md"
-                icon={RotateCcw}
-                onClick={handleResetForm}
-                className="w-full sm:w-auto text-slate-700 border-slate-300 bg-white hover:bg-slate-50 cursor-pointer shadow-xs"
-              >
-                Restablecer formulario
-              </Button>
-
-              <Button
-                type="submit"
                 variant="primary"
-                size="lg"
-                loading={loading}
+                size="md"
                 icon={Sparkles}
-                className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs px-6 py-2.5 rounded-xl cursor-pointer"
+                onClick={() => setShowEarlyEstimate(true)}
+                className="self-start md:self-auto shrink-0"
               >
-                {loading ? 'Calculando Pronóstico...' : 'Ejecutar Pronóstico de Helada'}
+                {TEXTOS.hoy.verEstimacionAdelantada}
               </Button>
-            </div>
-          </form>
-        </div>
+            </section>
+          </StaggerBlock>
 
-        {/* Right Column: Stage 4 - Ficha de Recomendaciones Agrícolas */}
-        <div className="lg:col-span-5 space-y-4">
-          {result ? (
-            <div className="bg-white border-2 border-emerald-300 rounded-2xl p-4 sm:p-6 shadow-xs space-y-5 text-left">
-              {/* Header result */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-md bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs shrink-0">
-                    4
-                  </div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                    Recomendaciones para Proteger tus Cultivos
-                  </span>
+          {dawnFallback?.result && (
+            <StaggerBlock index={1}>
+              <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-body font-bold text-ink">
+                    {TEXTOS.hoy.madrugadaDeHoy(formatTemp(dawnFallback.result.predictedTminC, 1))}
+                  </p>
+                  <p className="text-label text-ink-muted">
+                    {TEXTOS.hoy.conDatosPildora('ayer', TEXTOS.app.horaClaveLectura)}
+                  </p>
                 </div>
-                <span className="text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200 shrink-0">
-                  Madrugada de Mañana (5:30 AM)
-                </span>
-              </div>
-
-              {/* Giant Thermal Gauge */}
-              <div className="text-center py-5 px-3 sm:px-4 bg-slate-50 rounded-xl border border-slate-200 relative overflow-hidden">
-                <div className="text-xs text-slate-600 font-semibold tracking-wider uppercase">
-                  Temperatura Mínima Esperada al Amanecer
-                </div>
-
-                {/* Big Temperature Display */}
-                <div
-                  className={`text-5xl sm:text-6xl font-black font-mono my-2 tracking-tight ${
-                    result.predictedTminC <= 1.0
-                      ? 'text-red-600'
-                      : result.predictedTminC <= 2.0
-                      ? 'text-amber-600'
-                      : 'text-emerald-700'
-                  }`}
-                >
-                  {result.predictedTminC.toFixed(2)} °C
-                </div>
-
-                <div className="flex items-center justify-center gap-2 mt-2">
-                  <StatusBadge level={result.alertLevel} size="lg" />
-                </div>
-
-                {/* Plain-Spanish Diagnosis for Valley Farmers */}
-                <p className="text-xs text-slate-700 mt-3 max-w-sm mx-auto leading-relaxed font-medium">
-                  {result.predictedTminC <= 0
-                    ? '⚠️ HELADA FUERTE: Congelará el agua y quemará las hojas en los campos. Se deben tomar medidas inmediatas.'
-                    : result.predictedTminC <= 2.0
-                    ? '❄️ RIESGO DE ESCARCHA: Habrá frío intenso en las partes bajas del valle con peligro de escarcha matutina.'
-                    : '✅ SIN PELIGRO DE HELADA: La noche será templada y los cultivos están a salvo.'}
-                </p>
-              </div>
-
-              {/* Simple Model Explanation */}
-              <div className="space-y-2">
-                <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center justify-between">
-                  <span>¿Cómo se calculó la temperatura?</span>
-                  <span className="text-emerald-700 font-medium">Modelo Inteligente</span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50">
-                    <div className="text-[10px] uppercase font-bold text-slate-500">
-                      Pronóstico Base
-                    </div>
-                    <div className="text-xl font-bold font-mono text-slate-900 mt-1">
-                      {result.baseRidgeC.toFixed(2)} °C
-                    </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">
-                      Enfriamiento natural del cielo
-                    </div>
-                  </div>
-
-                  <div className="p-3 rounded-lg border border-slate-200 bg-slate-50">
-                    <div className="text-[10px] uppercase font-bold text-slate-500">
-                      Ajuste por Viento y Humedad
-                    </div>
-                    <div className="text-xl font-bold font-mono text-emerald-700 mt-1">
-                      {result.residualRfC >= 0 ? `+${result.residualRfC.toFixed(2)}` : result.residualRfC.toFixed(2)} °C
-                    </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">
-                      Condición local del valle
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Thermal Mitigation Actions for Mantaro Corridor */}
-              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900 uppercase tracking-wider">
-                  <ShieldAlert className="w-4 h-4 text-emerald-700" />
-                  <span>Qué Hacer Para Cuidar la Chacra</span>
-                </div>
-
-                <div className="space-y-2 text-xs text-slate-800">
-                  <div className="p-2.5 rounded bg-white border border-emerald-200">
-                    <span className="font-bold text-amber-800 block">
-                      🌊 Riego preventivo por aspersión (2:00 AM):
-                    </span>
-                    {result.predictedTminC <= 1.0 ? (
-                      <p className="mt-0.5 text-slate-700 leading-relaxed">
-                        Prender el <strong>riego por aspersión a las 2:00 AM</strong>. Al congelarse el agua en la superficie libera calor natural y evita que la hoja se congele por dentro.
-                      </p>
-                    ) : (
-                      <p className="mt-0.5 text-slate-700 leading-relaxed">
-                        Mantener la tierra húmeda para que guarde calor. Vigilar parcelas en partes bajas de Chupaca y Sicaya.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="p-2.5 rounded bg-white border border-emerald-200">
-                    <span className="font-bold text-amber-800 block">
-                      🛡️ Mantas y cubiertas para el cultivo:
-                    </span>
-                    <p className="mt-0.5 text-slate-700 leading-relaxed">
-                      {result.predictedTminC <= 1.5
-                        ? 'Tapar los cultivos sensibles con mantas térmicas agryl antes de las 7:00 PM para evitar que el calor se escape hacia el cielo.'
-                        : 'Condiciones normales. No es necesario colocar mantas térmicas.'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Cronograma Nocturno */}
-                <div className="pt-2 border-t border-emerald-200 text-[11px] text-slate-700 space-y-1">
-                  <span className="font-bold text-slate-900 block">⏰ Horarios Clave para Esta Noche:</span>
-                  <div className="grid grid-cols-3 gap-1.5 font-mono text-center">
-                    <div className="bg-white p-1.5 rounded border border-slate-200">
-                      <span className="text-slate-500 block text-[10px]">10:00 PM</span>
-                      <span className="text-slate-800 font-semibold">Revisar cielo</span>
-                    </div>
-                    <div className="bg-white p-1.5 rounded border border-slate-200">
-                      <span className="text-amber-700 block text-[10px]">02:00 AM</span>
-                      <span className="text-amber-800 font-bold">Activar Riego</span>
-                    </div>
-                    <div className="bg-white p-1.5 rounded border border-slate-200">
-                      <span className="text-red-700 block text-[10px]">05:30 AM</span>
-                      <span className="text-red-800 font-bold">Pico Más Frío</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Copy Summary to WhatsApp */}
-              <div className="pt-2 flex items-center justify-between gap-2">
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="secondary"
                   size="sm"
-                  icon={copied ? Check : Copy}
-                  onClick={handleCopySummary}
-                  className={`w-full ${
-                    copied
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                      : 'bg-slate-800 hover:bg-slate-900 text-white cursor-pointer'
-                  }`}
+                  onClick={() => setShowDetailsModal(true)}
                 >
-                  {copied ? '¡Recomendaciones Copiadas!' : 'Copiar Resumen para WhatsApp o SMS'}
+                  {TEXTOS.acciones.verDetallesPronostico}
                 </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center flex flex-col items-center justify-center min-h-[420px] space-y-3 shadow-xs">
-              <Layers className="w-14 h-14 text-slate-400" />
-              <h4 className="text-sm font-bold text-slate-800">
-                Esperando Ejecución del Pronóstico
-              </h4>
-              <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
-                Seleccione uno de los <strong>ejemplos rápidos</strong> arriba o ingrese las lecturas de las 6:00 PM y haga clic en "Ejecutar Pronóstico de Helada".
-              </p>
-              <div className="flex items-center gap-2 text-[11px] text-emerald-700 font-medium pt-2">
-                <span>Obs. Huancayo IGP • 3,314 msnm</span>
-              </div>
-            </div>
+              </section>
+            </StaggerBlock>
           )}
         </div>
-      </div>
+      ) : isCardLoading ? (
+        /* Esqueleto con la forma exacta del nuevo layout */
+        <div className="space-y-4 sm:space-y-6 skeleton-pulse" aria-label="Cargando pronóstico de hoy">
+          <div className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3 pb-4 border-b border-line">
+              <div className="space-y-2">
+                <div className="h-4 w-28 bg-brand-soft rounded-lg" />
+                <div className="h-7 w-40 bg-brand-soft rounded-lg" />
+              </div>
+              <div className="h-7 w-48 bg-brand-soft rounded-full" />
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_1fr] gap-4">
+              <div className="col-span-2 sm:col-span-1 space-y-2">
+                <div className="h-4 w-28 bg-brand-soft rounded-lg" />
+                <div className="h-12 w-36 bg-brand-soft rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-4 w-24 bg-brand-soft rounded-lg" />
+                <div className="h-7 w-28 bg-brand-soft rounded-lg" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-4 w-32 bg-brand-soft rounded-lg" />
+                <div className="h-7 w-24 bg-brand-soft rounded-lg" />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            <div className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-3">
+              <div className="h-6 w-48 bg-brand-soft rounded-lg" />
+              <div className="h-11 w-full bg-brand-soft rounded-lg" />
+              <div className="h-11 w-full bg-brand-soft rounded-lg" />
+            </div>
+            <div className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-3">
+              <div className="h-6 w-48 bg-brand-soft rounded-lg" />
+              <div className="h-11 w-full bg-brand-soft rounded-lg" />
+              <div className="h-11 w-full bg-brand-soft rounded-lg" />
+              <div className="h-11 w-full bg-brand-soft rounded-lg" />
+            </div>
+          </div>
+        </div>
+      ) : activeResult && activeRisk ? (
+        <div className="space-y-4 sm:space-y-6">
+          {!demoState.active && period === 'DAYTIME' && showEarlyEstimate && (
+            <div className="rounded-xl border border-brand bg-brand-soft px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-label font-bold text-ink">
+                {TEXTOS.hoy.etiquetaAdelantada} · {countdown.text}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setShowEarlyEstimate(false)}
+              >
+                {TEXTOS.hoy.ocultarEstimacionAdelantada}
+              </Button>
+            </div>
+          )}
+
+          {/* Bloque 1: Tarjeta de respuesta en 2 filas + nota secundaria debajo */}
+          <StaggerBlock index={0} className="space-y-2">
+            <section
+              key={`answer-${selectedZoneId}-${activeRisk.code}`}
+              className={`rounded-xl border-2 p-4 sm:p-6 space-y-3 sm:space-y-4 ${activeRisk.badgeClass} ${
+                activeRisk.code === 'SEVERE' ? 'frost-card-pulse' : ''
+              }`}
+            >
+              {/* Fila superior: icono + etiqueta/riesgo a la izquierda, píldora de origen a la derecha */}
+              <div
+                className="flex flex-wrap items-start sm:items-center justify-between gap-2 sm:gap-3 pb-3 sm:pb-4 border-b"
+                style={{ borderColor: dividerColor }}
+              >
+                <div className="flex items-center gap-3">
+                  <AnimatedStatusIcon
+                    key={`${selectedZoneId}-${activeRisk.code}`}
+                    riskCode={activeRisk.code}
+                    FallbackIcon={RiskIcon}
+                  />
+                  <div>
+                    <div className="text-label">{periodSmallLabel}</div>
+                    <h2 className="text-page font-bold">{activeRisk.label}</h2>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeEntry?.isDemo && (
+                    <span className="px-3 py-1 rounded-full bg-surface text-ink border border-line text-label font-bold">
+                      {TEXTOS.hoy.ejemploDemo}
+                    </span>
+                  )}
+                  {!activeEntry?.isDemo && activeEntry?.isEarlyProjection && (
+                    <span className="px-3 py-1 rounded-full bg-surface text-ink border border-line text-label font-bold">
+                      {TEXTOS.hoy.etiquetaAdelantada}
+                    </span>
+                  )}
+                  <span className="px-3 py-1 rounded-full bg-surface text-ink border border-line text-label font-bold">
+                    {dataOriginPill}
+                  </span>
+                </div>
+              </div>
+
+              {/* Fila inferior: 3 celdas (1.2fr 1fr 1fr en >=640px; temperatura arriba y 2 columnas abajo en móvil) */}
+              <div className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_1fr] items-stretch">
+                {/* a) Mínima esperada */}
+                <div
+                  className="col-span-2 sm:col-span-1 pb-2 sm:pb-0 sm:pr-4 border-b sm:border-b-0 sm:border-r flex flex-col justify-between gap-1 sm:gap-2"
+                  style={{ borderColor: dividerColor }}
+                >
+                  <span className="text-label">{TEXTOS.hoy.minimaEsperadaLabel}</span>
+                  <div
+                    className="text-temp font-bold"
+                    aria-label={formatTemp(activeResult.predictedTminC, 1)}
+                  >
+                    {formatTemp(displayedTmin ?? activeResult.predictedTminC, 1)}
+                  </div>
+                </div>
+
+                {/* b) Hora más fría */}
+                <div
+                  className="pt-2 sm:pt-0 pr-3 sm:px-4 border-r flex flex-col justify-between gap-1 sm:gap-2"
+                  style={{ borderColor: dividerColor }}
+                >
+                  <span className="text-label">{TEXTOS.hoy.horaMasFriaLabel}</span>
+                  <div className="text-page font-bold">
+                    {TEXTOS.app.horaMinimaAmanecer}
+                  </div>
+                </div>
+
+                {/* c) Margen típico de error */}
+                <div className="pt-2 sm:pt-0 pl-3 sm:pl-4 flex flex-col justify-between gap-1 sm:gap-2">
+                  <span className="text-label">{TEXTOS.hoy.margenErrorLabel}</span>
+                  <div className="text-page font-bold">
+                    {TEXTOS.hoy.margenValorCorto}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Nota de próximo pronóstico fuera de la tarjeta */}
+            {isDawnActive && (
+              <p className="text-label text-ink-muted">
+                {TEXTOS.hoy.nuevoPronosticoHoy6pm}
+              </p>
+            )}
+          </StaggerBlock>
+
+          {/* Segunda fila: dos tarjetas de igual altura sin huecos */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-stretch">
+            {/* Tarjeta a) "Qué hacer esta noche" */}
+            <StaggerBlock index={1} className="h-full">
+              <section className="h-full rounded-xl border border-line bg-surface p-4 sm:p-6 flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <h2 className="text-card font-bold text-ink">
+                    {TEXTOS.hoy.queHacerTitulo}
+                  </h2>
+
+                  <ul className="divide-y divide-line">
+                    {recomendaciones.map((rec) => {
+                      const ActionIcon = ICON_MAP[rec.icono] || CheckCircle2;
+                      const isOpen = expandedRecId === rec.id;
+                      return (
+                        <li key={rec.id}>
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            onClick={() =>
+                              setExpandedRecId((prev) => (prev === rec.id ? null : rec.id))
+                            }
+                            className="w-full min-h-11 py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-brand-soft rounded-lg interactive-press cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand shrink-0">
+                                <ActionIcon className="w-4 h-4" aria-hidden="true" />
+                              </div>
+                              <span className="text-body font-normal text-ink">
+                                {rec.texto}
+                              </span>
+                            </div>
+                            <ChevronDown
+                              className={`w-4 h-4 text-ink-muted shrink-0 chevron-rotate ${
+                                isOpen ? 'is-open' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </button>
+
+                          <div className={`accordion-panel ${isOpen ? 'is-open' : ''}`}>
+                            <div className="accordion-inner">
+                              <div className="px-2 pb-3 text-label text-ink-muted">
+                                <strong className="text-ink">{TEXTOS.hoy.motivoPrefijo}</strong> {rec.motivo}
+                              </div>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+
+                <p className="text-label text-ink-muted pt-3 border-t border-line">
+                  {TEXTOS.riesgo.sugerenciasGeneralesPie}
+                </p>
+              </section>
+            </StaggerBlock>
+
+            {/* Tarjeta b) "¿Por qué lo decimos?" (siempre abierta en escritorio, acordeón en móvil; sin botón Ver detalles) */}
+            <StaggerBlock index={2} className="h-full">
+              <section className="h-full rounded-xl border border-line bg-surface p-4 sm:p-6 flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  {/* Encabezado acordeón solo móvil/tablet */}
+                  <button
+                    type="button"
+                    aria-expanded={showWhy}
+                    onClick={() => setShowWhy((prev) => !prev)}
+                    className="lg:hidden w-full min-h-11 flex items-center justify-between gap-2 text-left rounded-lg hover:bg-brand-soft px-2 py-1 interactive-press cursor-pointer"
+                  >
+                    <span className="text-card font-bold text-ink">
+                      {TEXTOS.razones.titulo}
+                    </span>
+                    <ChevronDown
+                      className={`w-5 h-5 text-brand shrink-0 chevron-rotate ${
+                        showWhy ? 'is-open' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {/* Encabezado fijo en escritorio (>= 1024 px) */}
+                  <h2 className="hidden lg:block text-card font-bold text-ink">
+                    {TEXTOS.razones.titulo}
+                  </h2>
+
+                  {/* Mismo componente compartido de razones que usa el modal */}
+                  <div className={`lg:hidden accordion-panel ${showWhy ? 'is-open' : ''}`}>
+                    <div className="accordion-inner">
+                      <RazonesPronostico inputs={activeInputs} />
+                    </div>
+                  </div>
+                  <div className="hidden lg:block">
+                    <RazonesPronostico inputs={activeInputs} />
+                  </div>
+                </div>
+              </section>
+            </StaggerBlock>
+          </div>
+
+          {/* Botón único secundario de ancho completo debajo de las dos tarjetas */}
+          <StaggerBlock index={3}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => setShowDetailsModal(true)}
+              className="w-full"
+            >
+              {TEXTOS.acciones.verDetallesPronostico}
+            </Button>
+          </StaggerBlock>
+        </div>
+      ) : (
+        <section className="bg-surface border border-line rounded-xl p-6 text-center space-y-3">
+          <AlertTriangle className="w-8 h-8 text-brand mx-auto" aria-hidden="true" />
+          <h2 className="text-card font-bold text-ink">
+            {TEXTOS.hoy.sinDatosDisponibles}
+          </h2>
+          <p className="text-label text-ink-muted">
+            {TEXTOS.hoy.reintentarAyuda(friendlyZoneName)}
+          </p>
+          <div className="flex justify-center">
+            <Button type="button" variant="primary" size="md" icon={RefreshCw} onClick={handleRetry}>
+              {TEXTOS.acciones.reintentar}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* Capa 2 – Modal reutilizable "Detalles del aviso de hoy" */}
+      <Modal
+        isOpen={Boolean(showDetailsModal && activeResult && activeRisk)}
+        onClose={() => setShowDetailsModal(false)}
+        title={TEXTOS.hoy.modalTitulo}
+        closeLabel={TEXTOS.acciones.cerrar}
+        footer={
+          <div className="flex flex-col sm:flex-row gap-3">
+            <span className="sr-only" aria-live="polite">
+              {copied ? TEXTOS.acciones.resumenCopiado : ''}
+            </span>
+            <Button
+              type="button"
+              variant={copied ? 'secondary' : 'primary'}
+              size="md"
+              icon={copied ? Check : Copy}
+              iconClassName={copied ? 'check-scale-in' : ''}
+              onClick={handleCopySummary}
+              className="w-full sm:flex-1 min-h-12"
+            >
+              {copied ? TEXTOS.acciones.resumenCopiado : TEXTOS.acciones.copiarWhatsApp}
+            </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              icon={Wrench}
+              onClick={() => {
+                setShowDetailsModal(false);
+                navigate('/explorer');
+              }}
+              className="w-full sm:w-auto min-h-11"
+            >
+              {TEXTOS.acciones.irModoTecnico}
+            </Button>
+          </div>
+        }
+      >
+        {activeResult && activeRisk && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            {/* Columna izquierda */}
+            <div className="space-y-3">
+              {/* Qué puede pasar con este nivel */}
+              <section className={`p-3 rounded-xl border space-y-1 ${activeRisk.badgeClass}`}>
+                <h3 className="text-label font-bold">
+                  {TEXTOS.hoy.detalleQuePuedePasar}
+                </h3>
+                <p className="text-body font-bold">
+                  {whatCanHappen}
+                </p>
+              </section>
+
+              {/* Qué tan seguros estamos */}
+              <section className="p-3 rounded-xl bg-bg border border-line space-y-1">
+                <h3 className="text-label font-bold text-ink">
+                  {TEXTOS.hoy.detalleSeguridad}
+                </h3>
+                <p className="text-card font-bold text-brand">
+                  {TEXTOS.app.margenError}
+                </p>
+                <p className="text-label text-ink-muted">
+                  {TEXTOS.hoy.explicacionMargenError}
+                </p>
+              </section>
+
+              {/* Por qué decimos este riesgo (mismo componente compartido de Hoy) */}
+              <section className="p-3 rounded-xl bg-surface border border-line space-y-2">
+                <h3 className="text-card font-bold text-ink">
+                  {TEXTOS.hoy.detalleRazones}
+                </h3>
+                <RazonesPronostico inputs={activeInputs} includeRain={false} />
+              </section>
+            </div>
+
+            {/* Columna derecha */}
+            <div className="space-y-3">
+              {/* Cuándo se actualizó y con qué datos (filas etiqueta/valor) */}
+              <section className="p-3 rounded-xl bg-bg border border-line space-y-2">
+                <h3 className="text-label font-bold text-ink">
+                  {TEXTOS.hoy.detalleActualizacion}
+                </h3>
+                <dl className="divide-y divide-line text-label">
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-ink-muted">{TEXTOS.hoy.campoZona}</dt>
+                    <dd className="font-bold text-ink text-right">
+                      {friendlyZoneName} ({formatElevation(selectedZone.elevation)})
+                    </dd>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-ink-muted">{TEXTOS.hoy.campoReferencia}</dt>
+                    <dd className="font-bold text-ink text-right">{selectedZone.name}</dd>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-ink-muted">{TEXTOS.hoy.campoLecturaUsada}</dt>
+                    <dd className="font-bold text-ink text-right">{cutoffFormatted}</dd>
+                  </div>
+                  {savedAtRef && (
+                    <div className="py-2 flex items-center justify-between gap-3">
+                      <dt className="text-ink-muted">{TEXTOS.hoy.campoGuardado}</dt>
+                      <dd className="font-bold text-ink text-right">
+                        {formatDateTimeCommaPeru(savedAtRef)}
+                      </dd>
+                    </div>
+                  )}
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <dt className="text-ink-muted">{TEXTOS.hoy.campoFuente}</dt>
+                    <dd className="font-bold text-ink text-right">{TEXTOS.hoy.fuenteDatosSimple}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              {/* Niveles de temperatura: chips adaptables al contenido (sin desbordes) */}
+              <section className="p-3 rounded-xl bg-bg border border-line space-y-2">
+                <h3 className="text-label font-bold text-ink">
+                  {TEXTOS.hoy.detalleUmbrales}
+                </h3>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 text-label">
+                  {modalRiskChips.map(({ def, text }) => {
+                    const ChipIcon = def.icon;
+                    return (
+                      <span
+                        key={def.code}
+                        className={`inline-flex items-center justify-start sm:justify-center gap-1.5 px-2.5 py-2 rounded-lg border font-bold whitespace-nowrap ${def.badgeClass}`}
+                      >
+                        <ChipIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{text}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Palabras que usamos: lista acordeón de 3 filas (44 px) */}
+              <section className="p-3 rounded-xl bg-surface border border-line space-y-2">
+                <h3 className="text-label font-bold text-ink">
+                  {TEXTOS.hoy.detallePalabrasUsamos}
+                </h3>
+                <ul className="divide-y divide-line">
+                  {['helada', 'humedad', 'vientoCalmo'].map((key) => {
+                    const entry = TEXTOS.glosario[key];
+                    const isExpanded = expandedGlossaryKey === key;
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() =>
+                            setExpandedGlossaryKey((prev) => (prev === key ? null : key))
+                          }
+                          className="w-full min-h-11 py-2 px-1 flex items-center justify-between gap-2 text-left hover:bg-brand-soft rounded-lg interactive-press cursor-pointer"
+                        >
+                          <span className="text-label font-bold text-ink">
+                            {entry.titulo}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-ink-muted shrink-0 chevron-rotate ${
+                              isExpanded ? 'is-open' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                        <div className={`accordion-panel ${isExpanded ? 'is-open' : ''}`}>
+                          <div className="accordion-inner">
+                            <p className="px-1 pb-2 text-label text-ink-muted">
+                              {entry.texto}
+                            </p>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            </div>
+          </div>
+        )}
+      </Modal>
     </PageContainer>
   );
 }

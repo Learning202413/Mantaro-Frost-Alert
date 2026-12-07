@@ -1,0 +1,24 @@
+:root {
+  /* Marca y neutros */
+  --color-brand: #1D4E7A;          /* azul andino: botones, enlaces, menú activo */
+  --color-brand-hover: #173F63;    /* derivado oscuro del anterior, solo para hover/pressed */
+  --color-brand-soft: #E4EEF6;     /* azul escarcha: selección y fondos suaves */
+  --color-bg: #F6F1E7;             /* paja de ichu: fondo de página */
+  --color-surface: #FFFFFF;        /* tarjetas */
+  --color-text: #2A2118;           /* tierra oscura: texto principal */
+  --color-text-muted: #5E5144;     /* tierra media: texto secundario */
+  --color-border: #D9CFBE;         /* tierra clara: bordes y divisiones */
+
+  /* Semáforo de riesgo de helada (USO EXCLUSIVO para estado de riesgo) */
+  --risk-ok-solid: #217A47;   --risk-ok-bg: #E2F2E7;   --risk-ok-text: #14502E;
+  --risk-warn-solid: #F2B01E; --risk-warn-bg: #FFF0C7; --risk-warn-text: #5C3A00;
+  --risk-danger-solid: #C62828; --risk-danger-bg: #FBE0DC; --risk-danger-text: #7F1717;
+
+  /* Movimiento */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --stagger: 60ms;
+}

@@ -1,45 +1,87 @@
-import React, { useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import React from 'react';
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
+import Button from '../components/Button';
+import { useStation } from '../context/StationContext';
+import { useMotionSettings } from '../utils/motion';
+import { TEXTOS } from '../i18n/textos.es';
 import {
+  Sun,
   MapPin,
-  Sparkles,
   History,
-  BarChart3,
-  Cpu
+  MoreHorizontal,
+  AlertTriangle
 } from 'lucide-react';
 
 const MOBILE_NAV_ITEMS = [
-  { path: '/', label: 'Mapa', icon: MapPin },
-  { path: '/predict', label: 'Pronóstico', icon: Sparkles },
-  { path: '/history', label: 'Historial', icon: History },
-  { path: '/explorer', label: 'Datos EMA', icon: BarChart3 },
-  { path: '/model', label: 'Modelo ML', icon: Cpu }
+  { path: '/predict', label: TEXTOS.nav.hoy, icon: Sun },
+  { path: '/', label: TEXTOS.nav.mapa, icon: MapPin, end: true },
+  { path: '/history', label: TEXTOS.nav.historial, icon: History },
+  { path: '/more', label: TEXTOS.nav.mas, icon: MoreHorizontal, matchMore: true }
 ];
 
 export default function MainLayout() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { demoState, exitDemo } = useStation();
+  const { reducedMotion } = useMotionSettings();
+  const isMoreActive = ['/more', '/model', '/explorer'].includes(location.pathname);
+
+  const handleNavTransition = (e, targetPath) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (location.pathname === targetPath) return;
+    if (!reducedMotion && typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
+      e.preventDefault();
+      document.startViewTransition(() => {
+        navigate(targetPath);
+      });
+    }
+  };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-800">
-      {/* Sidebar for Desktop & Slide-over Drawer for Mobile */}
-      <Sidebar
-        isOpen={mobileMenuOpen}
-        onClose={() => setMobileMenuOpen(false)}
-      />
+    <div className="flex min-h-screen bg-bg text-ink">
+      {/* Menú lateral solo en escritorio (>= 768 px) */}
+      <Sidebar />
 
-      {/* Main Content Area */}
+      {/* Área principal */}
       <div className="flex-1 flex flex-col min-w-0">
-        <Header onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-        <main className="flex-1 overflow-y-auto bg-slate-50/60 pb-20 md:pb-6">
-          <Outlet />
+        <div className="sticky top-0 z-30 w-full">
+          {/* Banner fijo de Modo Demostración cuando un ejemplo esté activo */}
+          {demoState.active && (
+            <div
+              role="status"
+              className="w-full bg-brand text-surface border-b border-brand-hover px-4 py-2 md:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 text-label font-bold">
+                <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>{TEXTOS.encabezado.bannerDemo}</span>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={exitDemo}
+                className="self-start sm:self-auto shrink-0"
+              >
+                {TEXTOS.acciones.salirDemo}
+              </Button>
+            </div>
+          )}
+
+          <Header />
+        </div>
+
+        <main className="flex-1 bg-bg pb-24 md:pb-8 qw-main-view">
+          <div key={location.pathname} className="page-crossfade">
+            <Outlet />
+          </div>
         </main>
 
-        {/* Mobile Bottom Navigation Bar (thumb-friendly for field use) */}
+        {/* Barra de navegación inferior fija en móvil (< 768 px), alto mínimo 56 px */}
         <nav
-          aria-label="Navegación móvil inferior"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1 shadow-lg flex items-center justify-around"
+          aria-label={TEXTOS.nav.ariaMovil}
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-line px-2 py-1 grid grid-cols-4 gap-1"
         >
           {MOBILE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -47,28 +89,37 @@ export default function MainLayout() {
               <NavLink
                 key={item.path}
                 to={item.path}
-                className={({ isActive }) =>
-                  `flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all duration-150 min-w-[56px] ${
-                    isActive
-                      ? 'text-emerald-700 font-bold'
-                      : 'text-slate-500 hover:text-slate-800 font-medium'
-                  }`
-                }
+                end={item.end}
+                onClick={(e) => handleNavTransition(e, item.path)}
+                className={({ isActive }) => {
+                  const active = item.matchMore ? isMoreActive : isActive;
+                  return `relative flex flex-col items-center justify-center min-h-14 px-1 py-1 rounded-lg interactive-press ${
+                    active ? 'text-brand font-bold' : 'text-ink-muted hover:text-ink font-normal'
+                  }`;
+                }}
               >
-                {({ isActive }) => (
-                  <>
-                    <div
-                      className={`p-1 rounded-lg transition-colors ${
-                        isActive ? 'bg-emerald-100/80 text-emerald-800' : 'text-slate-500'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className="text-[10px] tracking-tight mt-0.5">
-                      {item.label}
-                    </span>
-                  </>
-                )}
+                {({ isActive }) => {
+                  const active = item.matchMore ? isMoreActive : isActive;
+                  return (
+                    <>
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-lg bg-brand-soft nav-mobile-pill-enter -z-10"
+                        />
+                      )}
+                      <Icon
+                        className={`w-5 h-5 shrink-0 nav-mobile-icon ${
+                          active ? 'text-brand nav-mobile-icon-active' : 'text-ink-muted'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="text-label mt-1">
+                        {item.label}
+                      </span>
+                    </>
+                  );
+                }}
               </NavLink>
             );
           })}

@@ -7,50 +7,56 @@ export default function KpiCard({
   subtitle,
   icon: Icon,
   trend,
-  color = 'cyan',
+  color = 'brand',
   className = ''
 }) {
   const colorMap = {
-    cyan: 'border-cyan-200 bg-cyan-50 text-cyan-700',
-    red: 'border-red-200 bg-red-50 text-red-700',
-    amber: 'border-amber-200 bg-amber-50 text-amber-700',
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    indigo: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-    slate: 'border-slate-200 bg-slate-100 text-slate-700'
+    brand: 'border-line bg-brand-soft text-brand',
+    neutral: 'border-line bg-bg text-ink',
+    'risk-ok': 'border-risk-ok-solid bg-risk-ok-bg text-risk-ok-text',
+    'risk-warn': 'border-risk-warn-solid bg-risk-warn-bg text-risk-warn-text',
+    'risk-danger': 'border-risk-danger-solid bg-risk-danger-bg text-risk-danger-text'
   };
 
-  const currentTheme = colorMap[color] || colorMap.emerald;
+  const valueColorMap = {
+    'risk-ok': 'text-risk-ok-text',
+    'risk-warn': 'text-risk-warn-text',
+    'risk-danger': 'text-risk-danger-text'
+  };
+
+  const currentTheme = colorMap[color] || colorMap.brand;
+  const valueTextColor = valueColorMap[color] || 'text-ink';
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border border-slate-200 bg-white p-3 sm:p-4.5 transition-all hover:border-slate-300 hover:shadow-md shadow-xs ${className}`}
+      className={`rounded-xl border border-line bg-surface p-4 flex flex-col justify-between gap-2 ${className}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-label font-normal text-ink-muted">
           {title}
         </span>
         {Icon && (
-          <div className={`p-1.5 sm:p-2 rounded-lg border ${currentTheme} shrink-0`}>
-            <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-current" />
+          <div className={`p-2 rounded-lg border ${currentTheme} shrink-0`}>
+            <Icon className="w-4 h-4 text-current" aria-hidden="true" />
           </div>
         )}
       </div>
 
-      <div className="mt-2 flex items-baseline gap-1 sm:gap-1.5">
-        <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 font-mono truncate">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className={`text-card font-bold ${valueTextColor}`}>
           {value}
         </span>
         {unit && (
-          <span className="text-xs sm:text-sm font-semibold text-slate-500 font-mono">
+          <span className="text-label font-normal text-ink-muted shrink-0">
             {unit}
           </span>
         )}
       </div>
 
       {(subtitle || trend) && (
-        <div className="mt-1 flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-600 leading-tight">
-          {trend && <span className="font-bold text-slate-900 shrink-0">{trend}</span>}
-          {subtitle && <span className="truncate">{subtitle}</span>}
+        <div className="flex flex-wrap items-center gap-2 text-label text-ink-muted">
+          {trend && <span className="font-bold text-ink shrink-0">{trend}</span>}
+          {subtitle && <span>{subtitle}</span>}
         </div>
       )}
     </div>

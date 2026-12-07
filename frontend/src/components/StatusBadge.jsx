@@ -1,45 +1,22 @@
 import React from 'react';
-import { AlertTriangle, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { getRiskFromLevel } from '../constants/riskThresholds';
 
-export default function StatusBadge({ level, size = 'md', showIcon = true }) {
-  const norm = (level || '').toUpperCase();
-
-  const isRed = norm === 'RED' || norm === 'ROJO';
-  const isYellow = norm === 'YELLOW' || norm === 'AMARILLO';
-
-  let config = {
-    label: 'Sin Riesgo (> 2.0°C)',
-    colorClass: 'bg-emerald-50 text-emerald-800 border-emerald-300 font-semibold shadow-xs',
-    icon: ShieldCheck,
-    dotColor: 'bg-emerald-500'
-  };
-
-  if (isRed) {
-    config = {
-      label: 'Peligro Crítico (<= 1.0°C)',
-      colorClass: 'bg-red-50 text-red-700 border-red-300 font-semibold shadow-xs animate-pulse',
-      icon: ShieldAlert,
-      dotColor: 'bg-red-600'
-    };
-  } else if (isYellow) {
-    config = {
-      label: 'Alerta Temprana (<= 2.0°C)',
-      colorClass: 'bg-amber-50 text-amber-800 border-amber-300 font-semibold shadow-xs',
-      icon: AlertTriangle,
-      dotColor: 'bg-amber-500'
-    };
-  }
-
-  const IconComponent = config.icon;
-  const sizeClasses = size === 'sm' ? 'px-2 py-0.5 text-xs' : size === 'lg' ? 'px-4 py-1.5 text-base' : 'px-3 py-1 text-sm';
+export default function StatusBadge({ level, size = 'md', showIcon = true, showThreshold = true }) {
+  const risk = getRiskFromLevel(level);
+  const IconComponent = risk.icon;
+  const sizeClasses =
+    size === 'sm'
+      ? 'px-3 py-1 text-label'
+      : size === 'lg'
+      ? 'px-4 py-2 text-body'
+      : 'px-3 py-1 text-label';
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-medium rounded-full border ${config.colorClass} ${sizeClasses}`}
+      className={`inline-flex items-center gap-2 rounded-full border font-bold ${risk.badgeClass} ${sizeClasses}`}
     >
-      <span className={`w-2 h-2 rounded-full ${config.dotColor}`} />
-      {showIcon && <IconComponent className={size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4'} />}
-      <span>{config.label}</span>
+      {showIcon && <IconComponent className="w-4 h-4 shrink-0" aria-hidden="true" />}
+      <span>{showThreshold ? risk.badgeLabel : risk.label}</span>
     </span>
   );
 }

@@ -1,19 +1,19 @@
+import { formatearTemp } from './formato';
+
 /**
- * Datos meteorológicos de muestra de la estación meteorológica del Observatorio IGP Huancayo
- * (Latitud: -12.04, Longitud: -75.32, Altitud: 3314 msnm)
- * Calibrado para agricultores y técnicos del Valle del Mantaro.
+ * Escenarios de ejemplo y registros históricos de referencia del Observatorio de Huancayo.
+ * Decimales siempre con punto (Regla UX #4) y unidades con espacio no separable.
  */
 
 export const PRESET_SCENARIOS = [
   {
     id: 'severe-frost',
-    shortTitle: 'Noche de Helada Fuerte (-1.5°C)',
-    name: '🔴 Noche de Helada Fuerte (-1.5°C)',
-    targetTemp: '-1.5 °C',
-    level: 'ROJO',
-    description: 'Noche de invierno muy seca y con cielo despejado. El calor del suelo escapa rápidamente hacia el espacio.',
-    badge: 'ROJO • Alerta Máxima',
-    badgeClass: 'bg-red-50 text-red-900 border-red-200 hover:bg-red-100/80 shadow-xs',
+    shortTitle: `Noche de helada fuerte (${formatearTemp(-1.5, 1)})`,
+    targetTemp: formatearTemp(-1.5, 1),
+    level: 'RED',
+    riskLabel: 'Helada probable',
+    description: 'Noche de invierno muy seca y con cielo despejado. El calor del suelo escapa rápido.',
+    badgeClass: 'bg-risk-danger-bg text-risk-danger-text border-risk-danger-solid hover:bg-surface',
     data: {
       airTemp18: 9.27,
       relativeHumidity18: 49.0,
@@ -23,18 +23,17 @@ export const PRESET_SCENARIOS = [
       minTempToday: 1.2,
       rrAfternoon: 0.0,
       date: '2026-06-25',
-      notes: 'Registro histórico real: noche despejada de invierno en el valle del Mantaro (IGP Huancayo).'
+      notes: 'Ejemplo: noche despejada de invierno en el Valle del Mantaro.'
     }
   },
   {
     id: 'typical-cold',
-    shortTitle: 'Noche Fría con Escarcha (+1.2°C)',
-    name: '🟡 Noche Fría con Escarcha (+1.2°C)',
-    targetTemp: '+1.2 °C',
-    level: 'AMARILLO',
-    description: 'Atardecer fresco con humedad moderada. Peligro de escarcha en las partes bajas y hondonadas del valle.',
-    badge: 'AMARILLO • Prevención',
-    badgeClass: 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100/80 shadow-xs',
+    shortTitle: `Noche fría con escarcha (${formatearTemp(1.2, 1)})`,
+    targetTemp: formatearTemp(1.2, 1),
+    level: 'YELLOW',
+    riskLabel: 'Precaución',
+    description: 'Atardecer fresco con humedad moderada. Riesgo de escarcha en partes bajas.',
+    badgeClass: 'bg-risk-warn-bg text-risk-warn-text border-risk-warn-solid hover:bg-surface',
     data: {
       airTemp18: 10.8,
       relativeHumidity18: 58.5,
@@ -44,18 +43,17 @@ export const PRESET_SCENARIOS = [
       minTempToday: 3.5,
       rrAfternoon: 0.0,
       date: '2026-05-18',
-      notes: 'Caso de advertencia: escarcha matutina en parcelas bajas de Chupaca y Sicaya.'
+      notes: 'Ejemplo: escarcha matutina en chacras bajas de Chupaca y Sicaya.'
     }
   },
   {
     id: 'warm-no-frost',
-    shortTitle: 'Noche Templada y Segura (+4.5°C)',
-    name: '🟢 Noche Templada y Segura (+4.5°C)',
-    targetTemp: '+4.5 °C',
-    level: 'VERDE',
-    description: 'Cielo con nubes protectoras y humedad alta tras lluvia ligera. Los cultivos están seguros.',
-    badge: 'VERDE • Seguro',
-    badgeClass: 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100/80 shadow-xs',
+    shortTitle: `Noche templada y segura (${formatearTemp(4.5, 1)})`,
+    targetTemp: formatearTemp(4.5, 1),
+    level: 'GREEN',
+    riskLabel: 'Sin riesgo',
+    description: 'Cielo con nubes protectoras y humedad alta tras lluvia ligera. Cultivos seguros.',
+    badgeClass: 'bg-risk-ok-bg text-risk-ok-text border-risk-ok-solid hover:bg-surface',
     data: {
       airTemp18: 13.89,
       relativeHumidity18: 70.1,
@@ -65,7 +63,7 @@ export const PRESET_SCENARIOS = [
       minTempToday: 7.4,
       rrAfternoon: 2.5,
       date: '2026-02-17',
-      notes: 'Noche húmeda: las nubes retienen el calor y no hay riesgo de congelación.'
+      notes: 'Ejemplo: noche húmeda sin riesgo de congelación.'
     }
   }
 ];

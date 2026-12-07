@@ -11,6 +11,7 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.72.0",

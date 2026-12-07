@@ -2,7 +2,7 @@ import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 export default function FormMessage({
-  type = 'info', // 'success' | 'error' | 'info'
+  type = 'info',
   message,
   onClose,
   className = ''
@@ -11,19 +11,16 @@ export default function FormMessage({
 
   const configs = {
     success: {
-      bgClass: 'bg-emerald-50 border-emerald-200 text-emerald-900',
-      icon: CheckCircle2,
-      iconClass: 'text-emerald-600'
+      bgClass: 'bg-brand-soft border-brand text-ink',
+      icon: CheckCircle2
     },
     error: {
-      bgClass: 'bg-red-50 border-red-200 text-red-900',
-      icon: AlertCircle,
-      iconClass: 'text-red-600'
+      bgClass: 'bg-brand-soft border-brand text-ink',
+      icon: AlertCircle
     },
     info: {
-      bgClass: 'bg-cyan-50 border-cyan-200 text-cyan-900',
-      icon: Info,
-      iconClass: 'text-cyan-600'
+      bgClass: 'bg-brand-soft border-line text-ink',
+      icon: Info
     }
   };
 
@@ -32,19 +29,20 @@ export default function FormMessage({
 
   return (
     <div
-      className={`flex items-start justify-between gap-3 p-3.5 rounded-lg border text-sm ${config.bgClass} ${className}`}
+      className={`flex items-start justify-between gap-3 p-3 rounded-xl border text-label ${config.bgClass} ${className}`}
     >
-      <div className="flex items-start gap-2.5">
-        <IconComponent className={`w-5 h-5 shrink-0 mt-0.5 ${config.iconClass}`} />
-        <div className="leading-snug">{message}</div>
+      <div className="flex items-start gap-2">
+        <IconComponent className="w-5 h-5 shrink-0 mt-1 text-brand" aria-hidden="true" />
+        <span>{message}</span>
       </div>
       {onClose && (
         <button
           onClick={onClose}
           type="button"
-          className="text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+          aria-label="Cerrar mensaje"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface transition-colors cursor-pointer shrink-0"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       )}
     </div>

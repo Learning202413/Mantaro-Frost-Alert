@@ -1,151 +1,224 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   MapPin,
-  Sparkles,
+  Sun,
   History,
-  BarChart3,
-  Cpu,
-  ThermometerSnowflake,
-  GraduationCap,
-  X
+  MoreHorizontal,
+  HelpCircle,
+  Wrench
 } from 'lucide-react';
+import { TEXTOS } from '../i18n/textos.es';
+import { useMotionSettings } from '../utils/motion';
 
-const NAV_ITEMS = [
-  {
-    path: '/',
-    label: 'Mapa Interactivo del Valle',
-    icon: MapPin,
-    badge: 'En Vivo'
-  },
+const DESKTOP_NAV_ITEMS = [
   {
     path: '/predict',
-    label: 'Pronóstico del Atardecer (6:00 PM)',
-    icon: Sparkles
+    label: TEXTOS.nav.hoy,
+    icon: Sun
+  },
+  {
+    path: '/',
+    label: TEXTOS.nav.mapa,
+    icon: MapPin,
+    end: true
   },
   {
     path: '/history',
-    label: 'Historial de Alertas Registradas',
+    label: TEXTOS.nav.historial,
     icon: History
-  },
-  {
-    path: '/explorer',
-    label: 'Explorador de Datos EMA - IGP Huancayo',
-    icon: BarChart3
-  },
-  {
-    path: '/model',
-    label: 'Transparencia del Modelo ML',
-    icon: Cpu
   }
 ];
 
-export default function Sidebar({ isOpen = false, onClose = () => {} }) {
-  const navContent = (isMobile = false) => (
-    <>
+const LOGO_SESSION_KEY = 'qasa_logo_animated';
+
+export default function Sidebar() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { reducedMotion } = useMotionSettings();
+  const isMoreSection = ['/more', '/model', '/explorer'].includes(location.pathname);
+
+  const navRef = useRef(null);
+  const itemRefs = useRef({});
+  const [indicator, setIndicator] = useState({ top: 0, height: 44, visible: false });
+
+  // Logo aparece una sola vez por sesión con fade + scale .9 -> 1 (400 ms)
+  const [animateLogoOnce] = useState(() => {
+    try {
+      if (sessionStorage.getItem(LOGO_SESSION_KEY) === '1') return false;
+      sessionStorage.setItem(LOGO_SESSION_KEY, '1');
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const activePath =
+      location.pathname === '/'
+        ? '/'
+        : DESKTOP_NAV_ITEMS.find((i) => i.path === location.pathname)?.path ||
+          (['/more', '/model', '/explorer'].includes(location.pathname) ? location.pathname : null);
+
+    const activeEl = activePath ? itemRefs.current[activePath] : null;
+    if (!activeEl) return;
+
+    const raf = requestAnimationFrame(() => {
+      setIndicator({
+        top: activeEl.offsetTop,
+        height: activeEl.offsetHeight,
+        visible: true
+      });
+    });
+
+    return () => cancelAnimationFrame(raf);
+  }, [location.pathname]);
+
+  const handleNavClick = (e, targetPath) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (location.pathname === targetPath) return;
+    if (!reducedMotion && typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
+      e.preventDefault();
+      document.startViewTransition(() => {
+        navigate(targetPath);
+      });
+    }
+  };
+
+  return (
+    <aside className="hidden md:flex flex-col justify-between w-64 shrink-0 border-r border-line bg-surface h-screen sticky top-0">
       <div>
-        {/* Brand / Logo */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50/80">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-xs shrink-0">
-              <ThermometerSnowflake className="w-5 h-5" />
+        {/* Marca */}
+        <div className="flex items-center gap-3 px-4 py-4 border-b border-line bg-bg">
+          <img
+            src="/brand/logo-qasa-willay-96.png"
+            srcSet="/brand/logo-qasa-willay-192.png 2x"
+            alt=""
+            className={`w-14 h-14 object-contain shrink-0 ${animateLogoOnce ? 'logo-intro' : ''}`}
+          />
+          <div className="text-left min-w-0">
+            <div className="text-card font-bold text-ink whitespace-nowrap">
+              {TEXTOS.app.nombre}
             </div>
-            <div className="text-left">
-              <div className="text-sm font-bold text-slate-900 tracking-wide">
-                MANTARO FROST
-              </div>
-              <div className="text-[10px] text-emerald-700 font-semibold">
-                Alertas para el Agricultor
-              </div>
+            <div className="text-label text-ink-muted font-normal">
+              {TEXTOS.app.subtitulo}
             </div>
           </div>
-          {isMobile && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
-              aria-label="Cerrar menú"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
         </div>
 
-        {/* Navigation list */}
-        <nav className="p-3 space-y-1.5 text-left">
-          <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Menú Principal
-          </div>
-          {NAV_ITEMS.map((item) => {
+        {/* Navegación principal con barra indicadora deslizante de 4 px */}
+        <nav ref={navRef} className="p-3 space-y-2 text-left relative" aria-label={TEXTOS.nav.ariaPrincipal}>
+          {indicator.visible && (
+            <span
+              aria-hidden="true"
+              className="hidden md:block absolute left-1 w-1 rounded-full bg-brand pointer-events-none"
+              style={{
+                top: 0,
+                height: `${indicator.height}px`,
+                transform: `translateY(${indicator.top}px)`,
+                transition: reducedMotion
+                  ? 'opacity 100ms linear'
+                  : 'transform var(--dur-base) var(--ease-out), opacity var(--dur-fast) var(--ease-out)'
+              }}
+            />
+          )}
+
+          {DESKTOP_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 key={item.path}
+                ref={(el) => {
+                  itemRefs.current[item.path] = el;
+                }}
                 to={item.path}
-                onClick={isMobile ? onClose : undefined}
+                end={item.end}
+                onClick={(e) => handleNavClick(e, item.path)}
                 className={({ isActive }) =>
-                  `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                  `flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg text-body interactive-press ${
                     isActive
-                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      ? 'bg-brand-soft text-brand border border-brand font-bold'
+                      : 'text-ink hover:bg-brand-soft border border-transparent font-normal'
                   }`
                 }
               >
-                <div className="flex items-center gap-2.5">
-                  <Icon className="w-4 h-4 shrink-0 text-emerald-600" />
-                  <span>{item.label}</span>
-                </div>
-                {item.badge && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-mono font-bold">
-                    {item.badge}
-                  </span>
-                )}
+                <Icon className="w-5 h-5 shrink-0 text-brand" aria-hidden="true" />
+                <span>{item.label}</span>
               </NavLink>
             );
           })}
+
+          <div className="pt-2 border-t border-line space-y-1">
+            <NavLink
+              ref={(el) => {
+                itemRefs.current['/more'] = el;
+              }}
+              to="/more"
+              onClick={(e) => handleNavClick(e, '/more')}
+              className={() =>
+                `flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg text-body interactive-press ${
+                  location.pathname === '/more'
+                    ? 'bg-brand-soft text-brand border border-brand font-bold'
+                    : isMoreSection
+                    ? 'bg-brand-soft text-brand border border-line font-bold'
+                    : 'text-ink hover:bg-brand-soft border border-transparent font-normal'
+                }`
+              }
+            >
+              <MoreHorizontal className="w-5 h-5 shrink-0 text-brand" aria-hidden="true" />
+              <span>{TEXTOS.nav.mas}</span>
+            </NavLink>
+
+            <div className="pl-4 space-y-1">
+              <NavLink
+                ref={(el) => {
+                  itemRefs.current['/model'] = el;
+                }}
+                to="/model"
+                onClick={(e) => handleNavClick(e, '/model')}
+                className={({ isActive }) =>
+                  `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
+                    isActive
+                      ? 'bg-brand-soft text-brand border border-brand font-bold'
+                      : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
+                  }`
+                }
+              >
+                <HelpCircle className="w-4 h-4 shrink-0 text-brand" aria-hidden="true" />
+                <span>{TEXTOS.nav.comoFunciona}</span>
+              </NavLink>
+
+              <NavLink
+                ref={(el) => {
+                  itemRefs.current['/explorer'] = el;
+                }}
+                to="/explorer"
+                onClick={(e) => handleNavClick(e, '/explorer')}
+                className={({ isActive }) =>
+                  `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
+                    isActive
+                      ? 'bg-brand-soft text-brand border border-brand font-bold'
+                      : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
+                  }`
+                }
+              >
+                <Wrench className="w-4 h-4 shrink-0 text-brand" aria-hidden="true" />
+                <span>{TEXTOS.nav.modoTecnico}</span>
+              </NavLink>
+            </div>
+          </div>
         </nav>
       </div>
 
-      {/* Footer Info / Course Context */}
-      <div className="p-4 border-t border-slate-200 text-left bg-slate-50/80">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-          <GraduationCap className="w-4 h-4 text-emerald-600" />
-          <span>Construcción de Software</span>
+      {/* Pie informativo */}
+      <div className="p-4 border-t border-line text-left bg-bg space-y-1">
+        <div className="text-label font-bold text-ink">
+          {TEXTOS.app.nombre} · {TEXTOS.app.valle}
         </div>
-        <p className="text-[11px] text-slate-500 mt-1">
-          Hackaton v02 • Valle del Mantaro (Junín)
+        <p className="text-label text-ink-muted">
+          {TEXTOS.app.region}
         </p>
-        <div className="mt-2.5 pt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500 font-mono">
-          <span className="text-emerald-700 font-semibold">Huancayo - Junín</span>
-          <span>Perú</span>
-        </div>
       </div>
-    </>
-  );
-
-  return (
-    <>
-      {/* Desktop Sidebar (hidden on mobile) */}
-      <aside className="hidden md:flex flex-col justify-between w-64 shrink-0 border-r border-slate-200 bg-white h-screen sticky top-0 shadow-xs">
-        {navContent(false)}
-      </aside>
-
-      {/* Mobile Drawer with Backdrop */}
-      {isOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
-            onClick={onClose}
-            aria-hidden="true"
-          />
-
-          {/* Slide-out drawer */}
-          <aside className="relative w-72 max-w-[85vw] bg-white border-r border-slate-200 shadow-2xl flex flex-col justify-between h-full z-10">
-            {navContent(true)}
-          </aside>
-        </div>
-      )}
-    </>
+    </aside>
   );
 }

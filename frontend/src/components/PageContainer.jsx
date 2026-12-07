@@ -4,35 +4,43 @@ export default function PageContainer({
   title,
   subtitle,
   actions,
+  maxWidthClass = 'max-w-6xl mx-auto',
+  compact = false,
   children
 }) {
   return (
-    <div className="flex-1 p-3.5 sm:p-6 md:p-8 space-y-4 sm:space-y-6 max-w-7xl mx-auto w-full text-left">
-      {/* Page Title & Actions Header */}
+    <div
+      className={`flex-1 ${
+        compact ? 'p-4 lg:py-5 lg:px-6 space-y-3 lg:space-y-4' : 'p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-6'
+      } ${maxWidthClass} w-full text-left`}
+    >
       {(title || subtitle || actions) && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-3 sm:pb-4 border-b border-slate-200">
-          <div>
+        <div
+          className={`flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+            compact ? 'pb-3' : 'pb-4'
+          } border-b border-line`}
+        >
+          <div className="space-y-1 min-w-0">
             {title && (
-              <h2 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-page font-bold text-ink">
                 {title}
-              </h2>
+              </h1>
             )}
             {subtitle && (
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5 sm:mt-1 leading-relaxed">
+              <p className="text-body text-ink-muted">
                 {subtitle}
               </p>
             )}
           </div>
           {actions && (
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 self-start sm:self-auto flex-wrap">
+            <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto max-w-full">
               {actions}
             </div>
           )}
         </div>
       )}
 
-      {/* Main Page Content */}
-      <div>{children}</div>
+      <div className={compact ? 'space-y-3 lg:space-y-4' : 'space-y-4 sm:space-y-6'}>{children}</div>
     </div>
   );
 }

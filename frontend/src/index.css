@@ -1,10 +1,624 @@
 @import "tailwindcss";
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "./styles/tokens.css";
+
+@theme inline {
+  /* Colores mapeados a tokens.css */
+  --color-brand: var(--color-brand);
+  --color-brand-hover: var(--color-brand-hover);
+  --color-brand-soft: var(--color-brand-soft);
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-ink: var(--color-text);
+  --color-ink-muted: var(--color-text-muted);
+  --color-line: var(--color-border);
+
+  --color-risk-ok-solid: var(--risk-ok-solid);
+  --color-risk-ok-bg: var(--risk-ok-bg);
+  --color-risk-ok-text: var(--risk-ok-text);
+
+  --color-risk-warn-solid: var(--risk-warn-solid);
+  --color-risk-warn-bg: var(--risk-warn-bg);
+  --color-risk-warn-text: var(--risk-warn-text);
+
+  --color-risk-danger-solid: var(--risk-danger-solid);
+  --color-risk-danger-bg: var(--risk-danger-bg);
+  --color-risk-danger-text: var(--risk-danger-text);
+
+  /* Tipografía única en toda la aplicación */
+  --font-sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Escala tipográfica fija (mobile-first) */
+  --text-temp: 52px;
+  --text-temp--line-height: 1.1;
+  --text-page: 28px;
+  --text-page--line-height: 1.2;
+  --text-card: 20px;
+  --text-card--line-height: 1.3;
+  --text-body: 18px;
+  --text-body--line-height: 1.5;
+  --text-label: 14px;
+  --text-label--line-height: 1.4;
+}
 
 @layer base {
-  body {
-    @apply bg-slate-50 text-slate-800 antialiased font-sans min-h-screen selection:bg-emerald-600 selection:text-white;
-    background-image: 
-      radial-gradient(at 10% 20%, rgba(16, 185, 129, 0.04) 0px, transparent 40%),
-      radial-gradient(at 90% 80%, rgba(6, 182, 212, 0.04) 0px, transparent 40%);
+  html {
+    scrollbar-gutter: stable;
   }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-brand);
+    color: var(--color-surface);
+  }
+
+  :where(a, button, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+    outline: 3px solid var(--color-brand);
+    outline-offset: 2px;
+    transition: outline-offset var(--dur-fast) var(--ease-out);
+  }
+}
+
+/* Marcadores y tooltips de Leaflet sin estilos por defecto intrusivos */
+.mantaro-risk-marker {
+  background: transparent;
+  border: none;
+}
+
+/* Áreas táctiles mínimas de 44x44 px para controles de zoom en Leaflet */
+.leaflet-container .leaflet-control-zoom a.leaflet-control-zoom-in,
+.leaflet-container .leaflet-control-zoom a.leaflet-control-zoom-out,
+.leaflet-touch .leaflet-control-zoom a.leaflet-control-zoom-in,
+.leaflet-touch .leaflet-control-zoom a.leaflet-control-zoom-out {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+
+/* Barra de scroll delgada para cuerpo de modales */
+.modal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+/* ==========================================================================
+   SISTEMA DE MOVIMIENTO (solo transform, opacity, grid-template-rows, stroke-dashoffset)
+   ========================================================================== */
+
+@keyframes qw-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes qw-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes qw-stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qw-logo-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qw-scale-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qw-nav-pill-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qw-modal-desktop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes qw-modal-desktop-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes qw-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qw-sheet-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes qw-check-circle {
+  from { stroke-dashoffset: 64; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes qw-check-tick {
+  from { stroke-dashoffset: 18; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes qw-snowflake-in {
+  from {
+    opacity: 0;
+    transform: rotate(-30deg);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes qw-warn-shake {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-8deg); }
+  55% { transform: rotate(8deg); }
+  80% { transform: rotate(-4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes qw-frost-border-pulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes qw-marker-cascade {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes qw-marker-ring-pulse {
+  from {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.32);
+  }
+}
+
+@keyframes qw-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+@keyframes qw-spin-800 {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* Transición de vista entre páginas (View Transitions API + fallback) */
+.qw-main-view {
+  view-transition-name: main-content;
+}
+
+::view-transition-old(main-content) {
+  animation: qw-fade-out 150ms var(--ease-in) both;
+}
+
+::view-transition-new(main-content) {
+  animation: qw-fade-in 150ms var(--ease-out) both;
+}
+
+.page-crossfade {
+  animation: qw-fade-in 150ms var(--ease-out) both;
+}
+
+/* Entrada escalonada */
+.stagger-enter {
+  animation: qw-stagger-in var(--dur-slow) var(--ease-out) both;
+  animation-delay: calc(var(--stagger-index, 0) * var(--stagger));
+}
+
+.stagger-enter.will-animate {
+  will-change: transform, opacity;
+}
+
+/* Presión y hover en controles y tarjetas */
+.interactive-press {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.interactive-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.card-interactive {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .hover-lift:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--color-brand);
+  }
+}
+
+/* Acordeones con grid-template-rows */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-base) var(--ease-out),
+    opacity var(--dur-base) var(--ease-out);
+}
+
+.accordion-panel.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.chevron-rotate {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+
+.chevron-rotate.is-open {
+  transform: rotate(180deg);
+}
+
+/* Modal (escritorio escala + fade, móvil hoja inferior) */
+.modal-backdrop-enter {
+  animation: qw-fade-in 150ms var(--ease-out) both;
+}
+
+.modal-backdrop-exit {
+  animation: qw-fade-out 150ms var(--ease-in) both;
+}
+
+.modal-panel-enter {
+  animation: qw-sheet-in 280ms var(--ease-out) both;
+}
+
+.modal-panel-exit {
+  animation: qw-sheet-out 150ms var(--ease-in) both;
+}
+
+@media (min-width: 640px) {
+  .modal-panel-enter {
+    animation: qw-modal-desktop-in var(--dur-base) var(--ease-out) both;
+  }
+
+  .modal-panel-exit {
+    animation: qw-modal-desktop-out 150ms var(--ease-in) both;
+  }
+}
+
+/* Iconos de estado en Hoy */
+.check-circle-draw {
+  stroke-dasharray: 64;
+  stroke-dashoffset: 64;
+  animation: qw-check-circle 450ms var(--ease-out) forwards;
+}
+
+.check-tick-draw {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  animation: qw-check-tick 300ms var(--ease-out) 150ms forwards;
+}
+
+.snowflake-enter {
+  animation: qw-snowflake-in 400ms var(--ease-out) both;
+}
+
+.warn-shake-once {
+  animation: qw-warn-shake 400ms var(--ease-out) 1 both;
+}
+
+.frost-card-pulse {
+  position: relative;
+}
+
+.frost-card-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--risk-danger-solid);
+  pointer-events: none;
+  animation: qw-frost-border-pulse 520ms var(--ease-out) 2 forwards;
+}
+
+/* Marcadores del mapa y detalle */
+.marker-cascade-enter {
+  animation: qw-marker-cascade var(--dur-base) var(--ease-out) both;
+  animation-delay: calc(var(--marker-index, 0) * 40ms);
+}
+
+.marker-ring-pulse {
+  position: relative;
+}
+
+.marker-ring-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 3px solid var(--color-brand);
+  pointer-events: none;
+  animation: qw-marker-ring-pulse 400ms var(--ease-out) 1 forwards;
+}
+
+.panel-crossfade {
+  animation: qw-fade-in 150ms var(--ease-out) both;
+}
+
+/* Historial: colapso de tarjeta al eliminar */
+.card-collapse-wrapper {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--dur-base) var(--ease-in),
+    opacity var(--dur-base) var(--ease-in);
+}
+
+.card-collapse-wrapper.is-exiting {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.card-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Skeletons, botón actualizar y feedback de copia */
+.skeleton-pulse {
+  animation: qw-skeleton-pulse 1200ms var(--ease-out) infinite;
+}
+
+.icon-spin {
+  animation: qw-spin-800 800ms linear infinite;
+}
+
+.fade-in-status {
+  animation: qw-fade-in 150ms var(--ease-out) both;
+}
+
+.check-scale-in {
+  animation: qw-scale-pop 160ms var(--ease-out) both;
+}
+
+.logo-intro {
+  animation: qw-logo-in 400ms var(--ease-out) both;
+}
+
+.nav-mobile-pill-enter {
+  animation: qw-nav-pill-in var(--dur-fast) var(--ease-out) both;
+}
+
+.nav-mobile-icon {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.nav-mobile-icon-active {
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   MOVIMIENTO REDUCIDO (preferencia del SO, deviceMemory <= 2 o interruptor)
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-enter,
+  .page-crossfade,
+  .panel-crossfade,
+  .fade-in-status,
+  .modal-backdrop-enter,
+  .modal-panel-enter {
+    animation: qw-fade-in 100ms linear both !important;
+  }
+
+  .modal-backdrop-exit,
+  .modal-panel-exit {
+    animation: qw-fade-out 100ms linear both !important;
+  }
+
+  .logo-intro,
+  .check-scale-in,
+  .nav-mobile-pill-enter,
+  .snowflake-enter,
+  .warn-shake-once,
+  .marker-cascade-enter,
+  .skeleton-pulse,
+  .icon-spin {
+    animation: none !important;
+  }
+
+  .check-circle-draw,
+  .check-tick-draw {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .frost-card-pulse::after,
+  .marker-ring-pulse::after {
+    animation: none !important;
+    display: none !important;
+  }
+
+  .accordion-panel,
+  .card-collapse-wrapper {
+    transition-property: opacity !important;
+    transition-duration: 100ms !important;
+  }
+
+  .chevron-rotate,
+  .nav-mobile-icon,
+  .interactive-press,
+  .card-interactive,
+  :where(a, button, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+    transition-duration: 100ms !important;
+    transition-property: opacity, border-color, background-color !important;
+  }
+
+  .interactive-press:active:not(:disabled),
+  .hover-lift:hover:not(:disabled),
+  .nav-mobile-icon-active {
+    transform: none !important;
+  }
+
+  ::view-transition-old(main-content) {
+    animation: qw-fade-out 100ms linear both !important;
+  }
+
+  ::view-transition-new(main-content) {
+    animation: qw-fade-in 100ms linear both !important;
+  }
+}
+
+html.motion-reduced .stagger-enter,
+html.motion-reduced .page-crossfade,
+html.motion-reduced .panel-crossfade,
+html.motion-reduced .fade-in-status,
+html.motion-reduced .modal-backdrop-enter,
+html.motion-reduced .modal-panel-enter {
+  animation: qw-fade-in 100ms linear both !important;
+}
+
+html.motion-reduced .modal-backdrop-exit,
+html.motion-reduced .modal-panel-exit {
+  animation: qw-fade-out 100ms linear both !important;
+}
+
+html.motion-reduced .logo-intro,
+html.motion-reduced .check-scale-in,
+html.motion-reduced .nav-mobile-pill-enter,
+html.motion-reduced .snowflake-enter,
+html.motion-reduced .warn-shake-once,
+html.motion-reduced .marker-cascade-enter,
+html.motion-reduced .skeleton-pulse,
+html.motion-reduced .icon-spin {
+  animation: none !important;
+}
+
+html.motion-reduced .check-circle-draw,
+html.motion-reduced .check-tick-draw {
+  animation: none !important;
+  stroke-dashoffset: 0 !important;
+}
+
+html.motion-reduced .frost-card-pulse::after,
+html.motion-reduced .marker-ring-pulse::after {
+  animation: none !important;
+  display: none !important;
+}
+
+html.motion-reduced .accordion-panel,
+html.motion-reduced .card-collapse-wrapper {
+  transition-property: opacity !important;
+  transition-duration: 100ms !important;
+}
+
+html.motion-reduced .chevron-rotate,
+html.motion-reduced .nav-mobile-icon,
+html.motion-reduced .interactive-press,
+html.motion-reduced .card-interactive,
+html.motion-reduced :where(a, button, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+  transition-duration: 100ms !important;
+  transition-property: opacity, border-color, background-color !important;
+}
+
+html.motion-reduced .interactive-press:active:not(:disabled),
+html.motion-reduced .hover-lift:hover:not(:disabled),
+html.motion-reduced .nav-mobile-icon-active {
+  transform: none !important;
+}
+
+html.motion-reduced::view-transition-old(main-content) {
+  animation: qw-fade-out 100ms linear both !important;
+}
+
+html.motion-reduced::view-transition-new(main-content) {
+  animation: qw-fade-in 100ms linear both !important;
 }

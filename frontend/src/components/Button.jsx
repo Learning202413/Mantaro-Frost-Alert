@@ -10,23 +10,25 @@ export default function Button({
   disabled = false,
   loading = false,
   icon: Icon,
+  iconClassName = '',
   className = ''
 }) {
-  const baseStyles = 'inline-flex items-center justify-center font-medium transition-all duration-150 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
+  const baseStyles =
+    'inline-flex items-center justify-center font-bold rounded-lg min-h-11 min-w-11 interactive-press hover-lift disabled:bg-bg disabled:text-ink-muted disabled:border-line disabled:cursor-not-allowed cursor-pointer text-center';
 
   const variants = {
-    primary: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs focus:ring-emerald-500',
-    secondary: 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs focus:ring-slate-400',
-    danger: 'bg-red-600 hover:bg-red-700 text-white shadow-xs focus:ring-red-500',
-    outline: 'border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-900 focus:ring-slate-400 bg-white shadow-2xs',
-    ghost: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:ring-slate-400'
+    primary: 'bg-brand hover:bg-brand-hover text-surface border border-brand',
+    secondary: 'bg-surface hover:bg-brand-soft text-ink border border-line',
+    danger: 'bg-ink hover:bg-ink-muted text-surface border border-ink'
   };
 
   const sizes = {
-    sm: 'px-3 py-1.5 text-xs gap-1.5',
-    md: 'px-4 py-2 text-sm gap-2',
-    lg: 'px-5 py-2.5 text-base gap-2.5'
+    sm: 'px-3 py-2 text-label gap-2',
+    md: 'px-4 py-2 text-body gap-2',
+    lg: 'px-6 py-3 text-body gap-2'
   };
+
+  const LoadingIcon = Icon || Loader2;
 
   return (
     <button
@@ -36,11 +38,11 @@ export default function Button({
       className={`${baseStyles} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`}
     >
       {loading ? (
-        <Loader2 className="w-4 h-4 animate-spin text-current" />
+        <LoadingIcon className="w-4 h-4 icon-spin text-current shrink-0" aria-hidden="true" />
       ) : Icon ? (
-        <Icon className={size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
+        <Icon className={`w-4 h-4 shrink-0 ${iconClassName}`} aria-hidden="true" />
       ) : null}
-      {children}
+      <span>{children}</span>
     </button>
   );
 }

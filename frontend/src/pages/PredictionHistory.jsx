@@ -1,193 +1,230 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/PageContainer';
 import PredictionTable from '../components/PredictionTable';
-import KpiCard from '../components/KpiCard';
 import Button from '../components/Button';
 import FormMessage from '../components/FormMessage';
-import StatusBadge from '../components/StatusBadge';
+import StaggerBlock from '../components/StaggerBlock';
+import { useStation } from '../context/StationContext';
 import { frostPredictionService } from '../services/frostPredictionService';
+import { RISK_DEFINITIONS } from '../constants/riskThresholds';
+import { TEXTOS } from '../i18n/textos.es';
 import {
-  History,
-  Download,
+  formatDateDDMMYYYY,
+  formatDateWords,
+  isWithinLastDays
+} from '../utils/formatters';
+import {
   RefreshCw,
   Search,
   Filter,
-  ShieldAlert,
   AlertTriangle,
-  ShieldCheck,
-  Calendar,
-  X,
-  FileSpreadsheet
+  WifiOff,
+  RotateCcw
 } from 'lucide-react';
 
 export default function PredictionHistory() {
+  const navigate = useNavigate();
+  const { isOnline } = useStation();
+
   const [predictions, setPredictions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [filterLevel, setFilterLevel] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedItem, setSelectedItem] = useState(null);
   const [message, setMessage] = useState(null);
 
-  const fetchHistory = async () => {
+  // Estado de eliminación diferida con "Deshacer"
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const deleteTimerRef = useRef(null);
+
+  const commitPendingDelete = useCallback(async (pending) => {
+    if (!pending) return;
+    try {
+      await frostPredictionService.deletePrediction(pending.id);
+    } catch {
+      // Si falla al confirmar en servidor, restaurar y avisar
+      setPredictions((prev) => [pending.item, ...prev]);
+      setMessage({ type: 'error', text: TEXTOS.historial.errorEliminar });
+    }
+  }, []);
+
+  const fetchHistory = useCallback(async () => {
     setLoading(true);
+    setFetchError(null);
     setMessage(null);
     try {
       const data = await frostPredictionService.getPredictionHistory();
-      setPredictions(data || []);
-    } catch (err) {
-      console.error(err);
-      setMessage({ type: 'error', text: 'Error al cargar el historial de predicciones.' });
+      const realOnly = (data || []).filter((p) => {
+        if (p?.isDemo) return false;
+        const notes = String(p?.notes || p?.Notes || '').toLowerCase();
+        return !notes.includes('demostración');
+      });
+      setPredictions(realOnly);
+    } catch {
+      setFetchError(TEXTOS.historial.errorCargar);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchHistory();
-  }, []);
-
-  const handleDelete = async (id) => {
-    if (!window.confirm(`¿Está seguro de eliminar el registro de predicción #${id}?`)) {
-      return;
-    }
-    try {
-      await frostPredictionService.deletePrediction(id);
-      setPredictions((prev) => prev.filter((p) => (p.id || p.Id) !== id));
-      if (selectedItem && (selectedItem.id || selectedItem.Id) === id) {
-        setSelectedItem(null);
+    return () => {
+      if (deleteTimerRef.current) {
+        clearTimeout(deleteTimerRef.current);
       }
-      setMessage({ type: 'success', text: `Registro #${id} eliminado correctamente.` });
-    } catch (err) {
-      setMessage({ type: 'error', text: 'No se pudo eliminar el registro.' });
+    };
+  }, [fetchHistory]);
+
+  const handleDeleteWithUndo = (id) => {
+    if (deleteTimerRef.current && pendingDelete) {
+      clearTimeout(deleteTimerRef.current);
+      commitPendingDelete(pendingDelete);
     }
+
+    const index = predictions.findIndex((p) => (p.id || p.Id) === id);
+    if (index === -1) return;
+    const item = predictions[index];
+
+    setPredictions((prev) => prev.filter((p) => (p.id || p.Id) !== id));
+
+    const nextPending = { id, item, index };
+    setPendingDelete(nextPending);
+
+    deleteTimerRef.current = setTimeout(() => {
+      setPendingDelete(null);
+      deleteTimerRef.current = null;
+      commitPendingDelete(nextPending);
+    }, 6000);
   };
 
-  const handleExportCsv = () => {
-    if (!predictions.length) {
-      setMessage({ type: 'info', text: 'No hay datos para exportar.' });
-      return;
+  const handleUndoDelete = () => {
+    if (!pendingDelete) return;
+    if (deleteTimerRef.current) {
+      clearTimeout(deleteTimerRef.current);
+      deleteTimerRef.current = null;
     }
-
-    const headers = [
-      'ID',
-      'Fecha_Corte_18h',
-      'Fecha_Diana_06h',
-      'TT_18_C',
-      'HR_18_pct',
-      'PP_18_hPa',
-      'FF_18_ms',
-      'Tmin_Predicha_C',
-      'Base_Ridge_C',
-      'Residual_RF_C',
-      'Nivel_Alerta',
-      'Notas',
-      'Fecha_Creacion'
-    ];
-
-    const rows = predictions.map((p) => [
-      p.id || p.Id || '',
-      p.cutoffDate || p.CutoffDate || '',
-      p.targetDate || p.TargetDate || '',
-      p.airTemp18 ?? p.AirTemp18 ?? '',
-      p.relativeHumidity18 ?? p.RelativeHumidity18 ?? '',
-      p.pressure18 ?? p.Pressure18 ?? '',
-      p.windSpeed18 ?? p.WindSpeed18 ?? '',
-      p.predictedTmin ?? p.predictedTminC ?? p.PredictedTmin ?? '',
-      p.baseRidge ?? p.baseRidgeC ?? p.BaseRidge ?? '',
-      p.residualRf ?? p.residualRfC ?? p.ResidualRf ?? '',
-      p.alertLevel || p.AlertLevel || '',
-      `"${(p.notes || p.Notes || '').replace(/"/g, '""')}"`,
-      p.createdAt || p.CreatedAt || ''
-    ]);
-
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `historial_heladas_mantaro_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const { item, index } = pendingDelete;
+    setPredictions((prev) => {
+      const copy = [...prev];
+      copy.splice(Math.min(index, copy.length), 0, item);
+      return copy;
+    });
+    setPendingDelete(null);
   };
 
-  // Filter calculations
-  const filteredPredictions = predictions.filter((p) => {
-    const level = (p.alertLevel || p.AlertLevel || '').toUpperCase();
-    if (filterLevel !== 'ALL' && level !== filterLevel) {
-      return false;
-    }
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      const cutoff = (p.cutoffDate || p.CutoffDate || '').toLowerCase();
-      const target = (p.targetDate || p.TargetDate || '').toLowerCase();
-      const notes = (p.notes || p.Notes || '').toLowerCase();
-      return cutoff.includes(term) || target.includes(term) || notes.includes(term);
-    }
-    return true;
-  });
+  const filteredPredictions = useMemo(() => {
+    return predictions.filter((p) => {
+      const level = (p.alertLevel || p.AlertLevel || '').toUpperCase();
+      if (filterLevel !== 'ALL' && level !== filterLevel) {
+        return false;
+      }
+      if (searchTerm) {
+        const term = searchTerm.toLowerCase().trim();
+        const cutoff = formatDateDDMMYYYY(p.cutoffDate || p.CutoffDate || '').toLowerCase();
+        const target = formatDateDDMMYYYY(p.targetDate || p.TargetDate || '').toLowerCase();
+        const wordsTarget = formatDateWords(p.targetDate || p.TargetDate || p.cutoffDate || p.CutoffDate || '').toLowerCase();
+        const notes = (p.notes || p.Notes || '').toLowerCase();
+        return (
+          cutoff.includes(term) ||
+          target.includes(term) ||
+          wordsTarget.includes(term) ||
+          notes.includes(term)
+        );
+      }
+      return true;
+    });
+  }, [predictions, filterLevel, searchTerm]);
 
-  const totalCount = predictions.length;
-  const redCount = predictions.filter((p) => (p.alertLevel || p.AlertLevel || '').toUpperCase() === 'RED').length;
-  const yellowCount = predictions.filter((p) => (p.alertLevel || p.AlertLevel || '').toUpperCase() === 'YELLOW').length;
-  const greenCount = predictions.filter((p) => (p.alertLevel || p.AlertLevel || '').toUpperCase() === 'GREEN').length;
+  // Resumen simple últimos 30 días
+  const summary30Days = useMemo(() => {
+    const recent = predictions.filter((p) =>
+      isWithinLastDays(p.targetDate || p.TargetDate || p.cutoffDate || p.CutoffDate || p.createdAt || p.CreatedAt, 30)
+    );
+    const red = recent.filter((p) => (p.alertLevel || p.AlertLevel || '').toUpperCase() === 'RED').length;
+    const yellow = recent.filter((p) => (p.alertLevel || p.AlertLevel || '').toUpperCase() === 'YELLOW').length;
+    const green = recent.filter((p) => (p.alertLevel || p.AlertLevel || '').toUpperCase() === 'GREEN').length;
+    return { red, yellow, green };
+  }, [predictions]);
 
   return (
     <PageContainer
-      title="Historial de Alertas Registradas"
-      subtitle="Registro continuo de predicciones vespertinas almacenadas en PostgreSQL para el Valle del Mantaro."
+      title={TEXTOS.historial.titulo}
+      subtitle={TEXTOS.historial.subtitulo}
       actions={
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={Download}
-            onClick={handleExportCsv}
-          >
-            Exportar CSV
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            icon={RefreshCw}
-            loading={loading}
-            onClick={fetchHistory}
-          >
-            Actualizar
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={RefreshCw}
+          loading={loading}
+          onClick={fetchHistory}
+        >
+          {TEXTOS.acciones.actualizar}
+        </Button>
       }
     >
-      {/* Metric Cards Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KpiCard
-          title="Total Pronósticos"
-          value={totalCount}
-          subtitle="En base de datos"
-          icon={History}
-          color="slate"
-        />
-        <KpiCard
-          title="Alertas Rojas"
-          value={redCount}
-          subtitle="Tmin <= 1.0 °C (Crítico)"
-          icon={ShieldAlert}
-          color="red"
-        />
-        <KpiCard
-          title="Alertas Amarillas"
-          value={yellowCount}
-          subtitle="Tmin <= 2.0 °C (Temprana)"
-          icon={AlertTriangle}
-          color="amber"
-        />
-        <KpiCard
-          title="Días Favorables"
-          value={greenCount}
-          subtitle="Tmin > 2.0 °C (Sin Helada)"
-          icon={ShieldCheck}
-          color="emerald"
-        />
-      </div>
+      {!isOnline && (
+        <div className="p-3 rounded-xl border border-line bg-brand-soft flex items-center gap-2 text-label text-ink">
+          <WifiOff className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+          <span>{TEXTOS.historial.sinConexion}</span>
+        </div>
+      )}
+
+      {/* Resumen superior en lenguaje simple */}
+      {loading ? (
+        <div className="rounded-xl border border-line bg-surface p-4 space-y-3 skeleton-pulse" aria-label="Cargando resumen">
+          <div className="h-5 w-64 bg-brand-soft rounded-lg" />
+          <div className="h-8 w-48 bg-brand-soft rounded-lg" />
+        </div>
+      ) : (
+        <StaggerBlock index={0}>
+          <section className="rounded-xl border border-line bg-surface p-4 space-y-3">
+            <p className="text-body font-bold text-ink">
+              {TEXTOS.historial.resumen30Dias(
+                summary30Days.red,
+                summary30Days.yellow,
+                summary30Days.green
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 text-label">
+              <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border font-bold ${RISK_DEFINITIONS.SEVERE.badgeClass}`}>
+                <RISK_DEFINITIONS.SEVERE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{summary30Days.red} {RISK_DEFINITIONS.SEVERE.label}</span>
+              </span>
+              <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border font-bold ${RISK_DEFINITIONS.PREVENTIVE.badgeClass}`}>
+                <RISK_DEFINITIONS.PREVENTIVE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{summary30Days.yellow} {RISK_DEFINITIONS.PREVENTIVE.label}</span>
+              </span>
+              <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border font-bold ${RISK_DEFINITIONS.SAFE.badgeClass}`}>
+                <RISK_DEFINITIONS.SAFE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{summary30Days.green} {RISK_DEFINITIONS.SAFE.label}</span>
+              </span>
+            </div>
+          </section>
+        </StaggerBlock>
+      )}
+
+      {/* Aviso de eliminación con "Deshacer" */}
+      {pendingDelete && (
+        <div
+          role="status"
+          className="rounded-xl border border-brand bg-brand-soft p-3 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-label font-bold text-ink">
+            {TEXTOS.historial.alertaEliminadaUndo}
+          </span>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            icon={RotateCcw}
+            onClick={handleUndoDelete}
+          >
+            {TEXTOS.acciones.deshacer}
+          </Button>
+        </div>
+      )}
 
       {message && (
         <FormMessage
@@ -197,143 +234,80 @@ export default function PredictionHistory() {
         />
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-slate-200 p-3.5 rounded-xl shadow-xs">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      {fetchError && (
+        <div className="rounded-xl border border-line bg-surface p-6 text-center space-y-3">
+          <AlertTriangle className="w-8 h-8 text-brand mx-auto" aria-hidden="true" />
+          <p className="text-card font-bold text-ink">{fetchError}</p>
+          <Button type="button" variant="primary" size="md" icon={RefreshCw} onClick={fetchHistory}>
+            {TEXTOS.acciones.reintentar}
+          </Button>
+        </div>
+      )}
+
+      {/* Búsqueda amigable y filtros de riesgo (44 px) */}
+      <StaggerBlock index={1}>
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-surface border border-line p-4 rounded-xl">
+        <div className="relative w-full lg:max-w-md">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
           <input
             type="text"
-            placeholder="Buscar por fecha (YYYY-MM-DD) o notas..."
+            aria-label={TEXTOS.historial.buscarPlaceholder}
+            placeholder={TEXTOS.historial.buscarPlaceholder}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:bg-white"
+            className="w-full min-h-11 bg-bg border border-line rounded-lg pl-8 pr-3 py-2 text-body text-ink placeholder:text-ink-muted focus:border-brand focus:bg-surface"
           />
         </div>
 
-        {/* Level Filters */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-xs text-slate-500 font-medium mr-1 flex items-center gap-1">
-            <Filter className="w-3.5 h-3.5 text-slate-400" /> Filtro:
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-label text-ink-muted flex items-center gap-1">
+            <Filter className="w-4 h-4 text-brand" aria-hidden="true" /> {TEXTOS.historial.filtroLabel}
           </span>
           {['ALL', 'RED', 'YELLOW', 'GREEN'].map((lvl) => {
-            const labels = { ALL: 'Todos', RED: 'Rojo', YELLOW: 'Amarillo', GREEN: 'Verde' };
+            const labels = {
+              ALL: TEXTOS.historial.filtroTodos,
+              RED: RISK_DEFINITIONS.SEVERE.label,
+              YELLOW: RISK_DEFINITIONS.PREVENTIVE.label,
+              GREEN: RISK_DEFINITIONS.SAFE.label
+            };
             const isActive = filterLevel === lvl;
             return (
               <button
                 key={lvl}
+                type="button"
                 onClick={() => setFilterLevel(lvl)}
-                className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                className={`min-h-11 px-3 py-2 rounded-lg text-label interactive-press cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
+                    ? 'bg-brand text-surface font-bold'
+                    : 'bg-bg border border-line text-ink hover:bg-brand-soft font-normal'
                 }`}
               >
                 {labels[lvl]}
               </button>
             );
           })}
+          </div>
         </div>
-      </div>
+      </StaggerBlock>
 
-      {/* Table */}
+      {/* Lista de tarjetas (cargando, vacío hacia Hoy, o registros) */}
       {loading ? (
-        <div className="p-12 text-center text-slate-500">
-          <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
-          <p className="text-xs">Cargando registros históricos de la base de datos...</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" aria-label="Cargando historial">
+          {[1, 2, 3, 4].map((idx) => (
+            <div key={idx} className="rounded-xl border border-line bg-surface p-4 space-y-3 skeleton-pulse">
+              <div className="h-5 w-32 bg-brand-soft rounded-lg" />
+              <div className="h-6 w-40 bg-brand-soft rounded-lg" />
+              <div className="h-11 w-full bg-brand-soft rounded-lg" />
+            </div>
+          ))}
         </div>
       ) : (
         <PredictionTable
           predictions={filteredPredictions}
-          onSelect={(p) => setSelectedItem(p)}
-          onDelete={handleDelete}
+          totalCount={predictions.length}
+          onDelete={handleDeleteWithUndo}
+          onGoToToday={() => navigate('/predict')}
         />
-      )}
-
-      {/* Detail Modal / Drawer */}
-      {selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4 text-left">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-emerald-600" />
-                Detalle del Registro #{selectedItem.id || selectedItem.Id}
-              </h3>
-              <button
-                onClick={() => setSelectedItem(null)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">Corte Observación</span>
-                <span className="font-semibold text-slate-800">
-                  {selectedItem.cutoffDate || selectedItem.CutoffDate} 18:00 h
-                </span>
-              </div>
-              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">Fecha Diana</span>
-                <span className="font-semibold text-slate-800">
-                  {selectedItem.targetDate || selectedItem.TargetDate} 06:00 h
-                </span>
-              </div>
-            </div>
-
-            {/* Prediction Values */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-2">
-              <div className="text-[11px] text-slate-600 uppercase font-semibold">
-                Pronóstico de Temperatura Mínima
-              </div>
-              <div className="text-4xl font-extrabold font-mono text-slate-900">
-                {(selectedItem.predictedTmin ?? selectedItem.predictedTminC ?? selectedItem.PredictedTmin ?? 0).toFixed(2)} °C
-              </div>
-              <div>
-                <StatusBadge level={selectedItem.alertLevel || selectedItem.AlertLevel} size="md" />
-              </div>
-              <div className="pt-2 text-xs text-slate-600 flex justify-center gap-4 border-t border-slate-200">
-                <span>Base Ridge: <b className="text-slate-800">{(selectedItem.baseRidge ?? selectedItem.BaseRidge ?? 0).toFixed(2)} °C</b></span>
-                <span>Residual RF: <b className="text-emerald-700">{(selectedItem.residualRf ?? selectedItem.ResidualRf ?? 0).toFixed(2)} °C</b></span>
-              </div>
-            </div>
-
-            {/* Meteorological Inputs */}
-            <div className="grid grid-cols-3 gap-2 text-[11px] font-mono text-slate-700">
-              <div className="p-2 rounded bg-slate-50 border border-slate-200">
-                <span className="text-slate-500 block text-[9px] uppercase font-sans">TT 18h</span>
-                <span className="font-semibold text-slate-800">{selectedItem.airTemp18 ?? selectedItem.AirTemp18} °C</span>
-              </div>
-              <div className="p-2 rounded bg-slate-50 border border-slate-200">
-                <span className="text-slate-500 block text-[9px] uppercase font-sans">HR 18h</span>
-                <span className="font-semibold text-slate-800">{selectedItem.relativeHumidity18 ?? selectedItem.RelativeHumidity18} %</span>
-              </div>
-              <div className="p-2 rounded bg-slate-50 border border-slate-200">
-                <span className="text-slate-500 block text-[9px] uppercase font-sans">Presión 18h</span>
-                <span className="font-semibold text-slate-800">{selectedItem.pressure18 ?? selectedItem.Pressure18 ?? 'N/D'} hPa</span>
-              </div>
-            </div>
-
-            {/* Notes */}
-            {selectedItem.notes && (
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                <span className="font-semibold text-slate-800 block mb-1">Notas:</span>
-                {selectedItem.notes}
-              </div>
-            )}
-
-            <div className="pt-2 flex justify-end">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setSelectedItem(null)}
-              >
-                Cerrar
-              </Button>
-            </div>
-          </div>
-        </div>
       )}
     </PageContainer>
   );

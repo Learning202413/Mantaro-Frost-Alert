@@ -1,3 +1,5 @@
+import { formatTime12h, HORA_6_PM } from '../utils/formatters';
+
 /**
  * Open-Meteo Weather Service for the Mantaro Valley Agricultural Corridor.
  * Physical and statistical operational boundary: 3,150 - 3,450 m.a.s.l.
@@ -154,10 +156,12 @@ export async function getLiveWeatherForZone(zoneId = 'chupaca') {
   }
   const RR_24h = Math.round(rr24h * 10) / 10;
 
+  const formattedLima12h = formatTime12h(new Date());
+
   // Clear notation explaining forecast vs real-time observation
   const notation = isBefore18
-    ? `Valores proyectados Open-Meteo para las 18:00 h (Hora local Lima actual: ${String(currentHour).padStart(2, '0')}:${String(nowLima.getMinutes()).padStart(2, '0')} h).`
-    : `Observación consolidada Open-Meteo a las 18:00 h (Hora local Lima: ${String(currentHour).padStart(2, '0')}:${String(nowLima.getMinutes()).padStart(2, '0')} h).`;
+    ? `Valores proyectados Open-Meteo para las ${HORA_6_PM} (Hora local Lima actual: ${formattedLima12h}).`
+    : `Observación consolidada Open-Meteo a las ${HORA_6_PM} (Hora local Lima: ${formattedLima12h}).`;
 
   return {
     zone,
@@ -179,9 +183,16 @@ export async function getLiveWeatherForZone(zoneId = 'chupaca') {
   };
 }
 
+export function getFriendlyZoneName(zone) {
+  if (!zone) return 'Valle del Mantaro';
+  if (zone.id === 'chupaca') return 'Chupaca';
+  return String(zone.name || '').split(' (')[0].trim() || 'Valle del Mantaro';
+}
+
 export const weatherService = {
   MANTARO_CORRIDOR_ZONES,
   EXCLUDED_ZONES,
+  getFriendlyZoneName,
   getLiveWeatherForZone
 };
 

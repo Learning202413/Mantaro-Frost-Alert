@@ -5,6 +5,43 @@
 const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || 'https://heladas-api.astrazynk.pp.ua').replace(/\/+$/, '');
 const VPS_URL = (import.meta.env.VITE_VPS_URL || 'https://heladas-api.astrazynk.pp.ua').replace(/\/+$/, '');
 
+export async function predictViaVpsOnly(parsedBody) {
+  const vpsPayload = {
+    TT_18: Number(parsedBody.airTemp18),
+    HR_18: Number(parsedBody.relativeHumidity18),
+    PP_18: parsedBody.pressure18 ? Number(parsedBody.pressure18) : undefined,
+    FF_18: parsedBody.windSpeed18 ? Number(parsedBody.windSpeed18) : undefined,
+    DD_18: parsedBody.windDirection18 ? Number(parsedBody.windDirection18) : undefined,
+    T_min_today: parsedBody.minTempToday ? Number(parsedBody.minTempToday) : undefined,
+    date: parsedBody.date || new Date().toISOString().split('T')[0]
+  };
+
+  const vpsRes = await fetch(`${VPS_URL}/api/v1/predict`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(vpsPayload)
+  });
+
+  if (!vpsRes.ok) {
+    throw new Error('No se pudo calcular la simulación en el servicio ML.');
+  }
+
+  const vpsData = await vpsRes.json();
+  return {
+    id: null,
+    isDemo: true,
+    cutoffDate: vpsData.cutoff_date,
+    targetDate: vpsData.target_date,
+    predictedTminC: vpsData.predicted_tmin_c,
+    baseRidgeC: vpsData.base_ridge_c,
+    residualRfC: vpsData.residual_rf_c,
+    alertLevel: vpsData.alert_level,
+    thresholdsC: vpsData.thresholds_c,
+    coverage: vpsData.coverage,
+    createdAt: new Date().toISOString()
+  };
+}
+
 export async function request(endpoint, options = {}) {
   const isPostPrediction = endpoint === '/api/predictions' && options.method === 'POST';
   const isModelInfo = endpoint === '/api/model/info';
