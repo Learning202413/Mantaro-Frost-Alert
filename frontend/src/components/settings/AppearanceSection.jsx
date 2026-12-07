@@ -22,6 +22,9 @@ export default function AppearanceSection({ theme, resolvedTheme, onChange }) {
         ariaLabel="Tema de la aplicación"
         options={THEME_OPTIONS}
         value={theme}
+        columnsClass="grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.65fr)] sm:grid-cols-3"
+        gapClass="gap-1 sm:gap-2"
+        buttonClassName="min-h-11 px-2 sm:px-3 py-2 inline-flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap"
         onChange={onChange}
       />
 
