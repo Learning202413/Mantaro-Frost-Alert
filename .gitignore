@@ -22,6 +22,10 @@ pnpm-debug.log*
 .env.local
 .env.*.local
 appsettings.Development.json
+*.jks
+*.keystore
+*.p12
+signing-key-info.txt
 
 # Large Evaluation & Temporary Documents
 *.pdf

@@ -166,7 +166,7 @@ export const TEXTOS = {
     zonasSugeridas: 'Zonas sugeridas',
     elegirZonaTitulo: 'Elegir zona del valle',
     listoALas6pm: `El pronóstico de esta noche estará listo a las ${HORA_6_PM}.`,
-    nuevoPronosticoHoy6pm: `Nuevo pronóstico hoy a las ${HORA_6_PM}.`,
+    nuevoPronosticoHoy6pm: `Nuevo pronóstico hoy a las ${HORA_6_PM}`,
     madrugadaDeHoy: (temp) => `Madrugada de hoy: mínima esperada ${temp}`,
     verEstimacionAdelantada: 'Ver estimación adelantada',
     ocultarEstimacionAdelantada: 'Volver al resumen de hoy',
