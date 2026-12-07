@@ -1,7 +1,7 @@
 # AUDITORIA_FRONTEND — QASA WILLAY (`frontend/src/`)
 
-> **Estado:** Fase 0 completada (línea base visual en rama `refactor/arquitectura-componentes`, commit `bc1361e`).  
-> **Fase actual:** Fase 1 (Auditoría de solo lectura). **No se ha modificado ningún archivo de aplicación en `src/`.**
+> **Estado inicial documentado:** Fase 0 completada (línea base visual en rama `refactor/arquitectura-componentes`, commit `bc1361e`).  
+> **Estado final:** Fases 0–4 completadas en rama `refactor/arquitectura-componentes` (`0` clones JS/JSX/TS, `60/60` pruebas visuales aprobadas).
 
 ---
 
@@ -277,3 +277,21 @@ Ninguna página superará las ~250 líneas al extraer sus secciones internas ya 
 6. **Paso 6 — Validación final, `jscpd src` comparativo y cierre de métricas:**
    - Comparar línea base de Fase 0 vs estado final (`build`, `oxlint`, `jscpd src`, conteo de líneas por archivo, `60/60` Playwright).
    - Reporte final al usuario antes de cualquier merge o despliegue.
+
+---
+
+## Métricas finales post-refactor (Fase 4)
+
+| Métrica | Línea base (Fase 0) | Post-refactor (commit `97de7b0`) | Variación |
+| :--- | :--- | :--- | :--- |
+| Linter (`npm run lint` / `oxlint`) | `0` errores, `6` warnings (`44` archivos) | `0` errores, `6` warnings (`78` archivos) | `0` regresiones; sin warnings nuevos |
+| Build (`npm run build`) | `index.html` `2.66 kB` / CSS `57.43 kB` (gzip `15.21 kB`) / JS `827.12 kB` (gzip `241.60 kB`) | `index.html` `2.66 kB` / CSS `56.21 kB` (gzip `15.03 kB`) / JS `823.09 kB` (gzip `242.94 kB`) | `-1.22 kB` CSS, `-4.03 kB` JS |
+| `npx jscpd src` | `44` archivos (`9,950` líneas), `9` clones, `112` líneas duplicadas (`1.13%`), `763` tokens (`1.30%`) | `74` archivos (`10,177` líneas), `1` clone CSS (`6` líneas / `0.06%`), `0` clones JS/JSX/TS | **`-94.6%` en líneas duplicadas** (`0.00%` en JS/JSX/TS) |
+| Suite visual Playwright | `60/60` aprobadas | `60/60` aprobadas (`46.1s`, `maxDiffPixelRatio: 0.001`) | Paridad pixel a pixel verificada |
+
+### Reducción de pantallas monolíticas principales
+- `src/pages/PredictEvening.jsx`: `1,183` -> **`564` líneas** (extraídos `todayCache.js` y 6 subcomponentes en `src/components/today/`)
+- `src/pages/StationDataExplorer.jsx`: `1,007` -> **`262` líneas** (extraídos `csvExport.js` y 7 subcomponentes en `src/components/explorer/`)
+- `src/pages/MantaroMapPage.jsx`: `742` -> **`248` líneas** (extraídos `mapLayers.js` y 4 subcomponentes en `src/components/map/`)
+- `src/pages/SettingsPage.jsx`: `440` -> **`177` líneas** (extraídos `SwitchControl`, `SegmentedControl` y 3 subcomponentes en `src/components/settings/`)
+- `src/components/ImmersiveReader.jsx`: `443` -> **`367` líneas** (extraído `useDialogLifecycle.js` y reutilizado `SegmentedControl`)
