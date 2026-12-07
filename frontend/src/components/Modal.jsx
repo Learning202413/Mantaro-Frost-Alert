@@ -1,10 +1,7 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { useMotionSettings } from '../utils/motion';
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+import { useAnimatedPresence, useDialogFocus } from '@/hooks/useDialogLifecycle';
 
 export default function Modal({
   isOpen,
@@ -18,115 +15,17 @@ export default function Modal({
   const dialogRef = useRef(null);
   const bodyRef = useRef(null);
   const closeBtnRef = useRef(null);
-  const previousFocusRef = useRef(null);
-  const { reducedMotion } = useMotionSettings();
+  const { shouldRender, isExiting } = useAnimatedPresence(isOpen);
 
-  // Mantener montado durante la salida (150 ms o 100 ms reducido) sin refs ni setState en useEffect
-  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-  const [animatingOut, setAnimatingOut] = useState(false);
+  useDialogFocus({
+    isOpen,
+    dialogRef,
+    closeBtnRef,
+    scrollContainerRef: bodyRef,
+    onClose
+  });
 
-  if (isOpen !== prevIsOpen) {
-    setPrevIsOpen(isOpen);
-    setAnimatingOut(!isOpen);
-  }
-
-  useEffect(() => {
-    if (!animatingOut) return undefined;
-    const exitMs = reducedMotion ? 100 : 150;
-    const timer = setTimeout(() => {
-      setAnimatingOut(false);
-    }, exitMs);
-    return () => clearTimeout(timer);
-  }, [animatingOut, reducedMotion]);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    previousFocusRef.current = document.activeElement;
-    const prevBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const focusTimer = requestAnimationFrame(() => {
-      closeBtnRef.current?.focus();
-    });
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (e.key === 'Tab' && dialogRef.current) {
-        const focusables = [...dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
-          (el) => el.offsetParent !== null
-        );
-        if (focusables.length === 0) return;
-
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first || !dialogRef.current.contains(document.activeElement)) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else if (document.activeElement === last || !dialogRef.current.contains(document.activeElement)) {
-          e.preventDefault();
-          first.focus();
-        }
-        return;
-      }
-
-      // Permitir scroll por teclado en el cuerpo del modal aunque el foco esté en encabezado o pie
-      const bodyEl = bodyRef.current;
-      const tag = e.target?.tagName;
-      if (
-        bodyEl &&
-        bodyEl.scrollHeight > bodyEl.clientHeight &&
-        tag !== 'INPUT' &&
-        tag !== 'TEXTAREA' &&
-        tag !== 'SELECT'
-      ) {
-        const step = 48;
-        const pageStep = Math.max(120, Math.round(bodyEl.clientHeight * 0.85));
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          bodyEl.scrollBy({ top: step });
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          bodyEl.scrollBy({ top: -step });
-        } else if (e.key === 'PageDown') {
-          e.preventDefault();
-          bodyEl.scrollBy({ top: pageStep });
-        } else if (e.key === 'PageUp') {
-          e.preventDefault();
-          bodyEl.scrollBy({ top: -pageStep });
-        } else if (e.key === 'Home') {
-          e.preventDefault();
-          bodyEl.scrollTo({ top: 0 });
-        } else if (e.key === 'End') {
-          e.preventDefault();
-          bodyEl.scrollTo({ top: bodyEl.scrollHeight });
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      cancelAnimationFrame(focusTimer);
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevBodyOverflow;
-      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
-        previousFocusRef.current.focus();
-      }
-    };
-  }, [isOpen, onClose]);
-
-  if (!isOpen && !animatingOut) return null;
-
-  const isExiting = !isOpen && animatingOut;
+  if (!shouldRender) return null;
 
   return createPortal(
     <div

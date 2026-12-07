@@ -11,9 +11,9 @@ import {
   AlertTriangle,
   Loader2
 } from 'lucide-react';
-import { speechService } from '../services/speech';
-import { useSettings } from '../hooks/useSettings';
-import { useMotionSettings } from '../utils/motion';
+import { speechService } from '@/services/speech';
+import { useSettings } from '@/hooks/useSettings';
+import { useAnimatedPresence, useDialogFocus } from '@/hooks/useDialogLifecycle';
 
 const RATE_OPTIONS = [
   { value: 'slow', label: 'Lenta' },
@@ -21,21 +21,10 @@ const RATE_OPTIONS = [
   { value: 'fast', label: 'Rápida' }
 ];
 
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 export default function ImmersiveReader({ isOpen, onClose, frases = [] }) {
   const location = useLocation();
   const { settings, updateReader } = useSettings();
-  const { reducedMotion } = useMotionSettings();
-
-  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-  const [animatingOut, setAnimatingOut] = useState(false);
-
-  if (isOpen !== prevIsOpen) {
-    setPrevIsOpen(isOpen);
-    setAnimatingOut(!isOpen);
-  }
+  const { shouldRender, isExiting, reducedMotion } = useAnimatedPresence(isOpen);
 
   const [playState, setPlayState] = useState('idle'); // 'idle' | 'playing' | 'paused'
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -43,18 +32,10 @@ export default function ImmersiveReader({ isOpen, onClose, frases = [] }) {
 
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
-  const previousFocusRef = useRef(null);
   const sentenceRefs = useRef([]);
   const initialPathRef = useRef(location.pathname);
 
   const totalFrases = frases.length;
-
-  useEffect(() => {
-    if (!animatingOut) return undefined;
-    const exitMs = reducedMotion ? 100 : 150;
-    const timer = setTimeout(() => setAnimatingOut(false), exitMs);
-    return () => clearTimeout(timer);
-  }, [animatingOut, reducedMotion]);
 
   const stopAudio = useCallback(() => {
     speechService.stop();
@@ -66,6 +47,10 @@ export default function ImmersiveReader({ isOpen, onClose, frases = [] }) {
     stopAudio();
     onClose();
   }, [onClose, stopAudio]);
+
+  const cleanupSpeech = useCallback(() => {
+    speechService.stop();
+  }, []);
 
   // Verifica voces disponibles al abrir sin iniciar lectura automática
   useEffect(() => {
@@ -102,57 +87,13 @@ export default function ImmersiveReader({ isOpen, onClose, frases = [] }) {
     }
   }, [isOpen, location.pathname, onClose]);
 
-  // Foco y teclado (Esc + Tab trap)
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    previousFocusRef.current = document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const raf = requestAnimationFrame(() => {
-      closeBtnRef.current?.focus();
-    });
-
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        handleClose();
-        return;
-      }
-
-      if (e.key === 'Tab' && dialogRef.current) {
-        const focusables = [...dialogRef.current.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
-          (el) => el.offsetParent !== null
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first || !dialogRef.current.contains(document.activeElement)) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else if (document.activeElement === last || !dialogRef.current.contains(document.activeElement)) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = prevOverflow;
-      speechService.stop();
-      if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
-        previousFocusRef.current.focus();
-      }
-    };
-  }, [isOpen, handleClose]);
+  useDialogFocus({
+    isOpen,
+    dialogRef,
+    closeBtnRef,
+    onClose: handleClose,
+    onCleanup: cleanupSpeech
+  });
 
   const startFromIndex = useCallback(
     async (idx, overrideRate) => {
@@ -227,9 +168,8 @@ export default function ImmersiveReader({ isOpen, onClose, frases = [] }) {
     }
   };
 
-  if (!isOpen && !animatingOut) return null;
+  if (!shouldRender) return null;
 
-  const isExiting = !isOpen && animatingOut;
   const progressPct = totalFrases > 0 ? Math.round(((currentIndex + 1) / totalFrases) * 100) : 0;
   const highlightActive = settings.reader.highlight;
 

@@ -30,7 +30,6 @@ import {
 import { getRecomendacionesPorNivel } from '../data/recomendaciones';
 import { TEXTOS } from '../i18n/textos.es';
 import {
-  formatDecimal,
   formatTemp,
   formatHumidity,
   formatWind,
@@ -38,6 +37,7 @@ import {
   formatElevation,
   formatUpdatedAgo
 } from '../utils/formatters';
+import { getDewPointInfo } from '@/utils/meteorology';
 import {
   MapPin,
   Sparkles,
@@ -138,30 +138,6 @@ function createStationDivIcon(risk, isSelected, { index = 0, animateEntry = fals
     iconAnchor: [22, 22],
     popupAnchor: [0, -22]
   });
-}
-
-function getDewPointInfo(temp, rh) {
-  if (temp === undefined || temp === null || rh === undefined || rh === null || isNaN(temp) || isNaN(rh) || rh <= 0) {
-    return { dewPoint: '--', depression: '--', type: 'Sin lectura' };
-  }
-  const a = 17.27;
-  const b = 237.7;
-  const alpha = (a * temp) / (b + temp) + Math.log(rh / 100);
-  const td = (b * alpha) / (a - alpha);
-  const depression = temp - td;
-
-  let type = 'Ambiente normal';
-  if (td <= 0 && depression <= 2.5) {
-    type = 'Escarcha en las hojas (helada blanca)';
-  } else if (td < 0 && rh < 48) {
-    type = 'Aire muy seco (riesgo de helada negra)';
-  }
-
-  return {
-    dewPoint: formatDecimal(td, 1),
-    depression: formatDecimal(depression, 1),
-    type
-  };
 }
 
 export default function MantaroMapPage() {

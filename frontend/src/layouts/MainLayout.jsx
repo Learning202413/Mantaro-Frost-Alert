@@ -1,43 +1,18 @@
 import React from 'react';
-import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import Sidebar from '../components/Sidebar';
-import Header from '../components/Header';
-import Button from '../components/Button';
-import { useStation } from '../context/StationContext';
-import { useMotionSettings } from '../utils/motion';
-import { TEXTOS } from '../i18n/textos.es';
-import {
-  Sun,
-  MapPin,
-  History,
-  MoreHorizontal,
-  AlertTriangle
-} from 'lucide-react';
-
-const MOBILE_NAV_ITEMS = [
-  { path: '/predict', label: TEXTOS.nav.hoy, icon: Sun },
-  { path: '/', label: TEXTOS.nav.mapa, icon: MapPin, end: true },
-  { path: '/history', label: TEXTOS.nav.historial, icon: History },
-  { path: '/more', label: TEXTOS.nav.mas, icon: MoreHorizontal, matchMore: true }
-];
+import { Outlet, NavLink } from 'react-router-dom';
+import Sidebar from '@/components/Sidebar';
+import Header from '@/components/Header';
+import Button from '@/components/Button';
+import { useStation } from '@/context/StationContext';
+import { MOBILE_NAV_ITEMS, MORE_SECTION_ROUTES } from '@/config/navigation';
+import { useViewTransitionNav } from '@/hooks/useViewTransitionNav';
+import { TEXTOS } from '@/i18n/textos.es';
+import { AlertTriangle } from 'lucide-react';
 
 export default function MainLayout() {
-  const location = useLocation();
-  const navigate = useNavigate();
+  const { location, handleNavTransition } = useViewTransitionNav();
   const { demoState, exitDemo } = useStation();
-  const { reducedMotion } = useMotionSettings();
-  const isMoreActive = ['/more', '/model', '/explorer', '/ajustes'].includes(location.pathname);
-
-  const handleNavTransition = (e, targetPath) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (location.pathname === targetPath) return;
-    if (!reducedMotion && typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
-      e.preventDefault();
-      document.startViewTransition(() => {
-        navigate(targetPath);
-      });
-    }
-  };
+  const isMoreActive = MORE_SECTION_ROUTES.includes(location.pathname);
 
   return (
     <div className="flex min-h-screen bg-bg text-ink qw-app-shell">

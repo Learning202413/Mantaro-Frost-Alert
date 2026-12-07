@@ -1,43 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
+import { MoreHorizontal } from 'lucide-react';
+import { TEXTOS } from '@/i18n/textos.es';
 import {
-  MapPin,
-  Sun,
-  History,
-  MoreHorizontal,
-  HelpCircle,
-  Wrench,
-  Settings
-} from 'lucide-react';
-import { TEXTOS } from '../i18n/textos.es';
-import { useMotionSettings } from '../utils/motion';
-
-const DESKTOP_NAV_ITEMS = [
-  {
-    path: '/predict',
-    label: TEXTOS.nav.hoy,
-    icon: Sun
-  },
-  {
-    path: '/',
-    label: TEXTOS.nav.mapa,
-    icon: MapPin,
-    end: true
-  },
-  {
-    path: '/history',
-    label: TEXTOS.nav.historial,
-    icon: History
-  }
-];
+  PRIMARY_NAV_ITEMS,
+  MORE_SUBNAV_ITEMS,
+  MORE_SECTION_ROUTES
+} from '@/config/navigation';
+import { useViewTransitionNav } from '@/hooks/useViewTransitionNav';
 
 const LOGO_SESSION_KEY = 'qasa_logo_animated';
 
 export default function Sidebar() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { reducedMotion } = useMotionSettings();
-  const isMoreSection = ['/more', '/model', '/explorer', '/ajustes'].includes(location.pathname);
+  const { location, reducedMotion, handleNavTransition } = useViewTransitionNav();
+  const isMoreSection = MORE_SECTION_ROUTES.includes(location.pathname);
 
   const navRef = useRef(null);
   const itemRefs = useRef({});
@@ -58,10 +34,8 @@ export default function Sidebar() {
     const activePath =
       location.pathname === '/'
         ? '/'
-        : DESKTOP_NAV_ITEMS.find((i) => i.path === location.pathname)?.path ||
-          (['/more', '/model', '/explorer', '/ajustes'].includes(location.pathname)
-            ? location.pathname
-            : null);
+        : PRIMARY_NAV_ITEMS.find((i) => i.path === location.pathname)?.path ||
+          (MORE_SECTION_ROUTES.includes(location.pathname) ? location.pathname : null);
 
     const activeEl = activePath ? itemRefs.current[activePath] : null;
     if (!activeEl) return;
@@ -76,17 +50,6 @@ export default function Sidebar() {
 
     return () => cancelAnimationFrame(raf);
   }, [location.pathname]);
-
-  const handleNavClick = (e, targetPath) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (location.pathname === targetPath) return;
-    if (!reducedMotion && typeof document !== 'undefined' && typeof document.startViewTransition === 'function') {
-      e.preventDefault();
-      document.startViewTransition(() => {
-        navigate(targetPath);
-      });
-    }
-  };
 
   return (
     <aside className="hidden md:flex flex-col justify-between w-64 shrink-0 border-r border-line bg-surface h-screen sticky top-0 qw-sidebar">
@@ -126,7 +89,7 @@ export default function Sidebar() {
             />
           )}
 
-          {DESKTOP_NAV_ITEMS.map((item) => {
+          {PRIMARY_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -136,7 +99,7 @@ export default function Sidebar() {
                 }}
                 to={item.path}
                 end={item.end}
-                onClick={(e) => handleNavClick(e, item.path)}
+                onClick={(e) => handleNavTransition(e, item.path)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg text-body interactive-press ${
                     isActive
@@ -157,7 +120,7 @@ export default function Sidebar() {
                 itemRefs.current['/more'] = el;
               }}
               to="/more"
-              onClick={(e) => handleNavClick(e, '/more')}
+              onClick={(e) => handleNavTransition(e, '/more')}
               className={() =>
                 `flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg text-body interactive-press ${
                   location.pathname === '/more'
@@ -173,59 +136,29 @@ export default function Sidebar() {
             </NavLink>
 
             <div className="ps-4 space-y-1">
-              <NavLink
-                ref={(el) => {
-                  itemRefs.current['/model'] = el;
-                }}
-                to="/model"
-                onClick={(e) => handleNavClick(e, '/model')}
-                className={({ isActive }) =>
-                  `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
-                    isActive
-                      ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
-                      : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
-                  }`
-                }
-              >
-                <HelpCircle className="w-4 h-4 shrink-0 text-brand-ink" aria-hidden="true" />
-                <span>{TEXTOS.nav.comoFunciona}</span>
-              </NavLink>
-
-              <NavLink
-                ref={(el) => {
-                  itemRefs.current['/explorer'] = el;
-                }}
-                to="/explorer"
-                onClick={(e) => handleNavClick(e, '/explorer')}
-                className={({ isActive }) =>
-                  `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
-                    isActive
-                      ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
-                      : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
-                  }`
-                }
-              >
-                <Wrench className="w-4 h-4 shrink-0 text-brand-ink" aria-hidden="true" />
-                <span>{TEXTOS.nav.modoTecnico}</span>
-              </NavLink>
-
-              <NavLink
-                ref={(el) => {
-                  itemRefs.current['/ajustes'] = el;
-                }}
-                to="/ajustes"
-                onClick={(e) => handleNavClick(e, '/ajustes')}
-                className={({ isActive }) =>
-                  `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
-                    isActive
-                      ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
-                      : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
-                  }`
-                }
-              >
-                <Settings className="w-4 h-4 shrink-0 text-brand-ink" aria-hidden="true" />
-                <span>{TEXTOS.nav.ajustes}</span>
-              </NavLink>
+              {MORE_SUBNAV_ITEMS.map((sub) => {
+                const SubIcon = sub.icon;
+                return (
+                  <NavLink
+                    key={sub.path}
+                    ref={(el) => {
+                      itemRefs.current[sub.path] = el;
+                    }}
+                    to={sub.path}
+                    onClick={(e) => handleNavTransition(e, sub.path)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
+                        isActive
+                          ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
+                          : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
+                      }`
+                    }
+                  >
+                    <SubIcon className="w-4 h-4 shrink-0 text-brand-ink" aria-hidden="true" />
+                    <span>{sub.label}</span>
+                  </NavLink>
+                );
+              })}
             </div>
           </div>
         </nav>

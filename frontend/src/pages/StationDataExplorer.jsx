@@ -12,6 +12,7 @@ import { frostPredictionService } from '../services/frostPredictionService';
 import { EXCLUDED_ZONES } from '../services/weatherService';
 import { IGP_STATION_EXPLORER_ROWS, PRESET_SCENARIOS } from '../utils/sampleData';
 import { getRiskFromTemp, RISK_DEFINITIONS } from '../constants/riskThresholds';
+import { analyzeDewPointRisk } from '@/utils/meteorology';
 import { TEXTOS } from '../i18n/textos.es';
 import {
   formatDecimal,
@@ -188,37 +189,10 @@ export default function StationDataExplorer() {
     checkSystemStatus();
   }, [checkSystemStatus]);
 
-  const dewPointAnalysis = useMemo(() => {
-    const temp = parseFloat(formData.airTemp18);
-    const rh = parseFloat(formData.relativeHumidity18);
-    if (isNaN(temp) || isNaN(rh) || rh <= 0 || rh > 100) return null;
-
-    const a = 17.27;
-    const b = 237.7;
-    const alpha = (a * temp) / (b + temp) + Math.log(rh / 100);
-    const td = (b * alpha) / (a - alpha);
-    const depression = temp - td;
-
-    let risk = RISK_DEFINITIONS.SAFE;
-    let label = 'Sin riesgo · Punto de rocío seguro';
-    if (td <= 0 && depression <= 2.5) {
-      risk = RISK_DEFINITIONS.PREVENTIVE;
-      label = 'Precaución · Riesgo de helada blanca (escarcha)';
-    } else if (td < 0 && rh < 48) {
-      risk = RISK_DEFINITIONS.SEVERE;
-      label = 'Helada probable · Riesgo extremo de helada negra (seca)';
-    } else if (td <= 2.0) {
-      risk = RISK_DEFINITIONS.PREVENTIVE;
-      label = 'Precaución · Condición térmica muy fría';
-    }
-
-    return {
-      dewPoint: formatDecimal(td, 1),
-      depression: formatDecimal(depression, 1),
-      label,
-      risk
-    };
-  }, [formData.airTemp18, formData.relativeHumidity18]);
+  const dewPointAnalysis = useMemo(
+    () => analyzeDewPointRisk(formData.airTemp18, formData.relativeHumidity18),
+    [formData.airTemp18, formData.relativeHumidity18]
+  );
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
