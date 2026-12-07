@@ -17,6 +17,8 @@ import TodayLoadingSkeleton from '@/components/today/TodayLoadingSkeleton';
 import TodayAnswerCard from '@/components/today/TodayAnswerCard';
 import TodayActionsAndReasons from '@/components/today/TodayActionsAndReasons';
 import TodayDetailsModal from '@/components/today/TodayDetailsModal';
+import TodayDownloadCard from '@/components/today/TodayDownloadCard';
+import { copyTextToClipboard } from '@/utils/clipboard';
 import { useStation } from '@/context/StationContext';
 import { useSettings } from '@/hooks/useSettings';
 import { useMotionSettings, useCountUpTemp } from '@/utils/motion';
@@ -309,7 +311,7 @@ export default function PredictEvening() {
     ? `${formatDateShort(`${activeResult.cutoffDate}T12:00:00-05:00`)}, ${TEXTOS.app.horaClaveLectura}`
     : dataOriginPill;
 
-  const handleCopySummary = () => {
+  const handleCopySummary = async () => {
     if (!activeResult || !activeRisk) return;
     const summaryText = TEXTOS.hoy.resumenWhatsApp({
       zona: friendlyZoneName,
@@ -318,9 +320,11 @@ export default function PredictEvening() {
       acciones: recomendaciones.map((r) => r.texto)
     });
 
-    navigator.clipboard.writeText(summaryText);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    const ok = await copyTextToClipboard(summaryText);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   const savedAtRef = activeEntry?.savedAt || null;
@@ -534,6 +538,8 @@ export default function PredictEvening() {
           </div>
         </section>
       )}
+
+      <TodayDownloadCard />
 
       <TodayDetailsModal
         isOpen={showDetailsModal}

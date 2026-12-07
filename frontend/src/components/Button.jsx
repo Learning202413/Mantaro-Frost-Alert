@@ -11,7 +11,9 @@ export default function Button({
   loading = false,
   icon: Icon,
   iconClassName = '',
-  className = ''
+  className = '',
+  href,
+  download
 }) {
   const baseStyles =
     'inline-flex items-center justify-center font-bold rounded-lg min-h-11 min-w-11 interactive-press hover-lift disabled:bg-bg disabled:text-ink-muted disabled:border-line-strong disabled:cursor-not-allowed cursor-pointer text-center';
@@ -29,19 +31,36 @@ export default function Button({
   };
 
   const LoadingIcon = Icon || Loader2;
+  const combinedClasses = `${baseStyles} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`;
+
+  const iconMarkup = loading ? (
+    <LoadingIcon className="w-4 h-4 icon-spin text-current shrink-0" aria-hidden="true" />
+  ) : Icon ? (
+    <Icon className={`w-4 h-4 shrink-0 ${iconClassName}`} aria-hidden="true" />
+  ) : null;
+
+  if (href && !disabled && !loading) {
+    return (
+      <a
+        href={href}
+        download={download}
+        onClick={onClick}
+        className={combinedClasses}
+      >
+        {iconMarkup}
+        <span>{children}</span>
+      </a>
+    );
+  }
 
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled || loading}
-      className={`${baseStyles} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`}
+      className={combinedClasses}
     >
-      {loading ? (
-        <LoadingIcon className="w-4 h-4 icon-spin text-current shrink-0" aria-hidden="true" />
-      ) : Icon ? (
-        <Icon className={`w-4 h-4 shrink-0 ${iconClassName}`} aria-hidden="true" />
-      ) : null}
+      {iconMarkup}
       <span>{children}</span>
     </button>
   );

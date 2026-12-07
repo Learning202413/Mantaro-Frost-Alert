@@ -11,6 +11,7 @@ import StationDataExplorer from './pages/StationDataExplorer';
 import ModelTransparency from './pages/ModelTransparency';
 import MorePage from './pages/MorePage';
 import SettingsPage from './pages/SettingsPage';
+import DownloadAppPage from './pages/DownloadAppPage';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
                 <Route path="explorer" element={<StationDataExplorer />} />
                 <Route path="model" element={<ModelTransparency />} />
                 <Route path="ajustes" element={<SettingsPage />} />
+                <Route path="descargar" element={<DownloadAppPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

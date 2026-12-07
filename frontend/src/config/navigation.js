@@ -5,11 +5,12 @@ import {
   MoreHorizontal,
   HelpCircle,
   Wrench,
-  Settings
+  Settings,
+  Download
 } from 'lucide-react';
 import { TEXTOS } from '@/i18n/textos.es';
 
-export const MORE_SECTION_ROUTES = ['/more', '/model', '/explorer', '/ajustes'];
+export const MORE_SECTION_ROUTES = ['/more', '/model', '/explorer', '/ajustes', '/descargar'];
 
 export const PRIMARY_NAV_ITEMS = [
   {
@@ -45,6 +46,12 @@ export const MORE_SUBNAV_ITEMS = [
     path: '/ajustes',
     label: TEXTOS.nav.ajustes,
     icon: Settings
+  },
+  {
+    path: '/descargar',
+    label: 'Descargar la app',
+    icon: Download,
+    browserOnly: true
   }
 ];
 

@@ -8,11 +8,16 @@ import {
   MORE_SECTION_ROUTES
 } from '@/config/navigation';
 import { useViewTransitionNav } from '@/hooks/useViewTransitionNav';
+import { usePwa } from '@/hooks/usePwa';
 
 const LOGO_SESSION_KEY = 'qasa_logo_animated';
 
 export default function Sidebar() {
   const { location, reducedMotion, handleNavTransition } = useViewTransitionNav();
+  const { isInstalledApp } = usePwa();
+  const visibleMoreItems = MORE_SUBNAV_ITEMS.filter(
+    (item) => !item.browserOnly || !isInstalledApp
+  );
   const isMoreSection = MORE_SECTION_ROUTES.includes(location.pathname);
 
   const navRef = useRef(null);
@@ -136,7 +141,7 @@ export default function Sidebar() {
             </NavLink>
 
             <div className="ps-4 space-y-1">
-              {MORE_SUBNAV_ITEMS.map((sub) => {
+              {visibleMoreItems.map((sub) => {
                 const SubIcon = sub.icon;
                 return (
                   <NavLink

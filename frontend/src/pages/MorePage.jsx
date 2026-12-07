@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/PageContainer';
 import Button from '../components/Button';
 import StaggerBlock from '../components/StaggerBlock';
-import { HelpCircle, Wrench, Settings, Info, MapPin, Clock, Radio } from 'lucide-react';
+import { HelpCircle, Wrench, Settings, Download, Info, MapPin, Clock, Radio } from 'lucide-react';
 import { FROST_RISK_THRESHOLDS, RISK_DEFINITIONS } from '../constants/riskThresholds';
 import { TEXTOS } from '../i18n/textos.es';
 import { NBSP, formatThresholdTemp } from '../utils/formatters';
+import { usePwa } from '@/hooks/usePwa';
 
 export default function MorePage() {
   const navigate = useNavigate();
+  const { isInstalledApp } = usePwa();
 
   const riskCards = [
     {
@@ -114,6 +116,35 @@ export default function MorePage() {
             Abrir ajustes
           </Button>
         </div>
+
+        {!isInstalledApp && (
+          <div className="rounded-xl border border-line bg-surface p-4 flex flex-col justify-between gap-4 sm:col-span-2 lg:col-span-3">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand-ink shrink-0">
+                  <Download className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <h2 className="text-card font-bold text-ink">
+                  Descargar la app
+                </h2>
+              </div>
+              <p className="text-label text-ink-muted">
+                Instala QASA WILLAY en tu celular Android para abrirla directo desde la pantalla de inicio.
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              icon={Download}
+              onClick={() => navigate('/descargar')}
+              className="w-full sm:w-auto sm:self-start"
+            >
+              Descargar la app
+            </Button>
+          </div>
+        )}
       </div>
       </StaggerBlock>
 
