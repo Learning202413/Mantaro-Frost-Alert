@@ -47,10 +47,14 @@ async function expectStableScreenshot(page, filename) {
       .waitFor({ state: 'hidden', timeout: 5000 })
       .catch(() => {});
   }
-  await page.evaluate(
-    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-  );
-  await page.waitForTimeout(300);
+  await page.evaluate(async () => {
+    const finiteAnims = document
+      .getAnimations()
+      .filter((a) => a.effect?.getComputedTiming?.().iterations !== Infinity);
+    await Promise.all(finiteAnims.map((a) => a.finished.catch(() => {})));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  });
+  await page.waitForTimeout(200);
   await expect(page).toHaveScreenshot(filename);
 }
 

@@ -28,6 +28,7 @@ export default defineConfig({
         browserName: 'chromium',
         launchOptions: {
           args: [
+            '--disable-gpu',
             '--font-render-hinting=none',
             '--disable-font-subpixel-positioning',
             '--disable-lcd-text'
