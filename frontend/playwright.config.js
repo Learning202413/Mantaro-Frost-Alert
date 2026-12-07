@@ -27,7 +27,11 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         launchOptions: {
-          args: ['--font-render-hinting=none']
+          args: [
+            '--font-render-hinting=none',
+            '--disable-font-subpixel-positioning',
+            '--disable-lcd-text'
+          ]
         }
       }
     }

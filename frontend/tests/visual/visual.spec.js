@@ -40,10 +40,17 @@ async function expectStableScreenshot(page, filename) {
     .locator('text=Cargando voz en español...')
     .waitFor({ state: 'hidden', timeout: 5000 })
     .catch(() => {});
+  if (!filename.includes('loading')) {
+    await page
+      .locator('.skeleton-pulse')
+      .first()
+      .waitFor({ state: 'hidden', timeout: 5000 })
+      .catch(() => {});
+  }
   await page.evaluate(
     () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   );
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(300);
   await expect(page).toHaveScreenshot(filename);
 }
 
