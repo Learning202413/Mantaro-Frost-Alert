@@ -7,7 +7,6 @@ import InputField from '../components/InputField';
 import FormMessage from '../components/FormMessage';
 import StatusBadge from '../components/StatusBadge';
 import StaggerBlock from '../components/StaggerBlock';
-import MotionPreferenceToggle from '../components/MotionPreferenceToggle';
 import { useStation } from '../context/StationContext';
 import { frostPredictionService } from '../services/frostPredictionService';
 import { EXCLUDED_ZONES } from '../services/weatherService';
@@ -355,7 +354,7 @@ export default function StationDataExplorer() {
         ) : systemError ? (
           <div className="rounded-xl border border-line bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-label text-ink">
-              <AlertTriangle className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />
+              <AlertTriangle className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
               <span>{systemError}</span>
             </div>
             <Button type="button" variant="secondary" size="sm" icon={RefreshCw} onClick={checkSystemStatus}>
@@ -398,7 +397,6 @@ export default function StationDataExplorer() {
             />
           </div>
         )}
-        <MotionPreferenceToggle />
       </section>
       </StaggerBlock>
 
@@ -407,7 +405,7 @@ export default function StationDataExplorer() {
         <section className="bg-surface border border-line rounded-xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-line">
           <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />
+            <Award className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
             <h2 className="text-card font-bold text-ink">
               {TEXTOS.modoTecnico.ejemplosTitulo}
             </h2>
@@ -461,7 +459,7 @@ export default function StationDataExplorer() {
               {TEXTOS.modoTecnico.formSubtitulo}
             </p>
           </div>
-          <span className="text-label font-bold text-brand bg-brand-soft px-3 py-1 rounded-full border border-line">
+          <span className="text-label font-bold text-brand-ink bg-brand-soft px-3 py-1 rounded-full border border-line">
             TT · HR · PP · FF · DD · Tmin
           </span>
         </div>
@@ -471,7 +469,7 @@ export default function StationDataExplorer() {
           <div className="p-4 rounded-xl border border-line bg-bg space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
               <div className="flex items-center gap-2">
-                <Sunrise className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <Sunrise className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                 <h3 className="text-body font-bold text-ink">
                   Etapa 1: Amanecer de hoy ({formatearRangoHoras(HORA_12_AM, HORA_7_AM)})
                 </h3>
@@ -507,7 +505,7 @@ export default function StationDataExplorer() {
           <div className="p-4 rounded-xl border border-line bg-bg space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
               <div className="flex items-center gap-2">
-                <Sun className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <Sun className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                 <h3 className="text-body font-bold text-ink">
                   Etapa 2: Tarde de hoy ({formatearRangoHoras(HORA_12_PM, HORA_6_PM)})
                 </h3>
@@ -540,15 +538,15 @@ export default function StationDataExplorer() {
           </div>
 
           {/* Etapa 3: Corte vespertino 18:00 h */}
-          <div className="p-4 rounded-xl border border-brand bg-surface space-y-3">
+          <div className="p-4 rounded-xl border border-brand-ink bg-surface space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line">
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
-                <h3 className="text-body font-bold text-brand">
+                <Clock className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
+                <h3 className="text-body font-bold text-brand-ink">
                   Etapa 3: Mediciones de las {HORA_6_PM}
                 </h3>
               </div>
-              <span className="text-label font-bold text-brand">Variables principales</span>
+              <span className="text-label font-bold text-brand-ink">Variables principales</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -662,7 +660,7 @@ export default function StationDataExplorer() {
         </form>
 
         {predictResult && (
-          <div className="p-4 rounded-xl bg-bg border border-brand space-y-3">
+          <div className="p-4 rounded-xl bg-bg border border-brand-ink space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-label font-bold text-ink">
                 Resultado del modelo dual (fecha diana: {formatDateDDMMYYYY(predictResult.targetDate)})
@@ -679,7 +677,7 @@ export default function StationDataExplorer() {
               </div>
               <div className="p-3 rounded-lg bg-surface border border-line">
                 <span className="text-ink-muted block">Residual RF</span>
-                <span className="font-bold text-brand">
+                <span className="font-bold text-brand-ink">
                   {predictResult.residualRfC >= 0
                     ? `+${formatTemp(predictResult.residualRfC, 2)}`
                     : formatTemp(predictResult.residualRfC, 2)}
@@ -701,7 +699,7 @@ export default function StationDataExplorer() {
               Zonas excluidas del dominio de calibración (puna y selva)
             </span>
             <ChevronDown
-              className={`w-4 h-4 text-brand shrink-0 chevron-rotate ${
+              className={`w-4 h-4 text-brand-ink shrink-0 chevron-rotate ${
                 showExcludedZones ? 'is-open' : ''
               }`}
               aria-hidden="true"
@@ -715,7 +713,7 @@ export default function StationDataExplorer() {
                   <div key={ex.id} className="p-3 rounded-lg border border-line bg-bg space-y-1 text-label">
                     <div className="flex items-center justify-between gap-2 font-bold text-ink">
                       <span>{ex.name}</span>
-                      <span className="text-brand shrink-0">{ex.altitudeRange}</span>
+                      <span className="text-brand-ink shrink-0">{ex.altitudeRange}</span>
                     </div>
                     <p className="text-ink-muted">{ex.reason}</p>
                   </div>
@@ -759,7 +757,7 @@ export default function StationDataExplorer() {
 
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-label text-ink-muted flex items-center gap-1">
-              <Filter className="w-4 h-4 text-brand" aria-hidden="true" /> Tipo:
+              <Filter className="w-4 h-4 text-brand-ink" aria-hidden="true" /> Tipo:
             </span>
             {[
               { id: 'ALL', label: 'Todos' },
@@ -773,8 +771,8 @@ export default function StationDataExplorer() {
                 onClick={() => setSelectedFilter(f.id)}
                 className={`min-h-11 px-3 py-2 rounded-lg text-label transition-colors cursor-pointer ${
                   selectedFilter === f.id
-                    ? 'bg-brand text-surface font-bold'
-                    : 'bg-bg border border-line text-ink hover:bg-brand-soft font-normal'
+                    ? 'bg-brand text-on-brand font-bold border border-brand'
+                    : 'bg-bg border border-line-strong text-ink hover:bg-brand-soft font-normal'
                 }`}
               >
                 {f.label}

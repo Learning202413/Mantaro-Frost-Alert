@@ -8,6 +8,36 @@
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon-180.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#1D4E7A" />
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var raw = localStorage.getItem('qasa-willay:settings');
+          var s = raw ? JSON.parse(raw) : {};
+          var theme = s.theme === 'dark' || s.theme === 'light' || s.theme === 'auto' ? s.theme : 'auto';
+          var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var resolved = theme === 'auto' ? (sysDark ? 'dark' : 'light') : theme;
+          var hand = s.hand === 'left' ? 'left' : 'right';
+          var size = s.reader && (s.reader.size === 'large' || s.reader.size === 'xlarge') ? s.reader.size : 'normal';
+          var reduce = typeof s.reduceMotion === 'boolean'
+            ? s.reduceMotion
+            : localStorage.getItem('qasa_motion_reduced') === 'true';
+          var lowMem = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2;
+
+          root.setAttribute('data-theme', resolved);
+          root.setAttribute('data-hand', hand);
+          root.setAttribute('data-reader-size', size);
+          root.style.colorScheme = resolved;
+          if (reduce || lowMem) root.classList.add('motion-reduced');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', resolved === 'dark' ? '#17130F' : '#1D4E7A');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.setAttribute('data-hand', 'right');
+          document.documentElement.setAttribute('data-reader-size', 'normal');
+        }
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"

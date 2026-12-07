@@ -11,7 +11,7 @@ export default function KpiCard({
   className = ''
 }) {
   const colorMap = {
-    brand: 'border-line bg-brand-soft text-brand',
+    brand: 'border-line bg-brand-soft text-brand-ink',
     neutral: 'border-line bg-bg text-ink',
     'risk-ok': 'border-risk-ok-solid bg-risk-ok-bg text-risk-ok-text',
     'risk-warn': 'border-risk-warn-solid bg-risk-warn-bg text-risk-warn-text',

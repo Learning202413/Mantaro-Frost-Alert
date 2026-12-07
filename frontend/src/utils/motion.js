@@ -1,4 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  SETTINGS_CHANGE_EVENT,
+  isLowMemoryDevice as isLowMemDevice,
+  loadStoredSettings,
+  saveStoredSettings,
+  applySettingsToDocument
+} from './settings';
 
 const MOTION_STORAGE_KEY = 'qasa_motion_reduced';
 const MOTION_CHANGE_EVENT = 'qasa-motion-preference-change';
@@ -9,12 +16,16 @@ function getOsReducedMotion() {
 }
 
 export function isLowMemoryDevice() {
-  if (typeof navigator === 'undefined') return false;
-  return typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2;
+  return isLowMemDevice();
 }
 
 export function getStoredMotionPreference() {
   try {
+    const raw = localStorage.getItem('qasa-willay:settings');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.reduceMotion === 'boolean') return parsed.reduceMotion;
+    }
     return localStorage.getItem(MOTION_STORAGE_KEY) === 'true';
   } catch {
     return false;
@@ -23,17 +34,17 @@ export function getStoredMotionPreference() {
 
 export function syncMotionReducedClass(userReduced) {
   if (typeof document === 'undefined') return;
-  const shouldReduce = Boolean(userReduced) || isLowMemoryDevice();
+  const shouldReduce = Boolean(userReduced) || isLowMemDevice();
   document.documentElement.classList.toggle('motion-reduced', shouldReduce);
 }
 
 /**
- * Inicializa la clase motion-reduced antes del primer render (soporta modo lite deviceMemory <= 2 y preferencia guardada).
+ * Inicializa los atributos de tema/mano/lector y la clase motion-reduced antes del primer render.
  */
 export function initMotionPreference() {
-  const userPref = getStoredMotionPreference();
-  syncMotionReducedClass(userPref);
-  return userPref || isLowMemoryDevice() || getOsReducedMotion();
+  const settings = loadStoredSettings();
+  applySettingsToDocument(settings);
+  return settings.reduceMotion || isLowMemDevice() || getOsReducedMotion();
 }
 
 /**
@@ -42,7 +53,7 @@ export function initMotionPreference() {
 export function useMotionSettings() {
   const [userReducedMotion, setUserReducedState] = useState(() => getStoredMotionPreference());
   const [osReducedMotion, setOsReducedMotion] = useState(() => getOsReducedMotion());
-  const isLiteDevice = isLowMemoryDevice();
+  const isLiteDevice = isLowMemDevice();
 
   useEffect(() => {
     syncMotionReducedClass(userReducedMotion);
@@ -67,14 +78,12 @@ export function useMotionSettings() {
 
   const setUserReducedMotion = useCallback((nextVal) => {
     const val = Boolean(nextVal);
-    try {
-      localStorage.setItem(MOTION_STORAGE_KEY, String(val));
-    } catch {
-      // Ignorar errores de almacenamiento
-    }
+    const current = loadStoredSettings();
+    saveStoredSettings({ ...current, reduceMotion: val });
     syncMotionReducedClass(val);
     setUserReducedState(val);
     window.dispatchEvent(new Event(MOTION_CHANGE_EVENT));
+    window.dispatchEvent(new Event(SETTINGS_CHANGE_EVENT));
   }, []);
 
   // El interruptor "Reducir animaciones" tiene prioridad sobre todo lo demás; además respetamos SO y deviceMemory <= 2

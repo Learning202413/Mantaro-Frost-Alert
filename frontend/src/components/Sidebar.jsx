@@ -6,7 +6,8 @@ import {
   History,
   MoreHorizontal,
   HelpCircle,
-  Wrench
+  Wrench,
+  Settings
 } from 'lucide-react';
 import { TEXTOS } from '../i18n/textos.es';
 import { useMotionSettings } from '../utils/motion';
@@ -36,7 +37,7 @@ export default function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { reducedMotion } = useMotionSettings();
-  const isMoreSection = ['/more', '/model', '/explorer'].includes(location.pathname);
+  const isMoreSection = ['/more', '/model', '/explorer', '/ajustes'].includes(location.pathname);
 
   const navRef = useRef(null);
   const itemRefs = useRef({});
@@ -58,7 +59,9 @@ export default function Sidebar() {
       location.pathname === '/'
         ? '/'
         : DESKTOP_NAV_ITEMS.find((i) => i.path === location.pathname)?.path ||
-          (['/more', '/model', '/explorer'].includes(location.pathname) ? location.pathname : null);
+          (['/more', '/model', '/explorer', '/ajustes'].includes(location.pathname)
+            ? location.pathname
+            : null);
 
     const activeEl = activePath ? itemRefs.current[activePath] : null;
     if (!activeEl) return;
@@ -86,7 +89,7 @@ export default function Sidebar() {
   };
 
   return (
-    <aside className="hidden md:flex flex-col justify-between w-64 shrink-0 border-r border-line bg-surface h-screen sticky top-0">
+    <aside className="hidden md:flex flex-col justify-between w-64 shrink-0 border-r border-line bg-surface h-screen sticky top-0 qw-sidebar">
       <div>
         {/* Marca */}
         <div className="flex items-center gap-3 px-4 py-4 border-b border-line bg-bg">
@@ -94,7 +97,7 @@ export default function Sidebar() {
             src="/brand/logo-qasa-willay-96.png"
             srcSet="/brand/logo-qasa-willay-192.png 2x"
             alt=""
-            className={`w-14 h-14 object-contain shrink-0 ${animateLogoOnce ? 'logo-intro' : ''}`}
+            className={`w-14 h-14 object-contain shrink-0 qw-logo ${animateLogoOnce ? 'logo-intro' : ''}`}
           />
           <div className="text-left min-w-0">
             <div className="text-card font-bold text-ink whitespace-nowrap">
@@ -111,7 +114,7 @@ export default function Sidebar() {
           {indicator.visible && (
             <span
               aria-hidden="true"
-              className="hidden md:block absolute left-1 w-1 rounded-full bg-brand pointer-events-none"
+              className="hidden md:block absolute left-1 w-1 rounded-full bg-brand pointer-events-none qw-sidebar-indicator"
               style={{
                 top: 0,
                 height: `${indicator.height}px`,
@@ -137,12 +140,12 @@ export default function Sidebar() {
                 className={({ isActive }) =>
                   `flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg text-body interactive-press ${
                     isActive
-                      ? 'bg-brand-soft text-brand border border-brand font-bold'
+                      ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
                       : 'text-ink hover:bg-brand-soft border border-transparent font-normal'
                   }`
                 }
               >
-                <Icon className="w-5 h-5 shrink-0 text-brand" aria-hidden="true" />
+                <Icon className="w-5 h-5 shrink-0 text-brand-ink" aria-hidden="true" />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -158,18 +161,18 @@ export default function Sidebar() {
               className={() =>
                 `flex items-center gap-3 min-h-11 px-3 py-2 rounded-lg text-body interactive-press ${
                   location.pathname === '/more'
-                    ? 'bg-brand-soft text-brand border border-brand font-bold'
+                    ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
                     : isMoreSection
-                    ? 'bg-brand-soft text-brand border border-line font-bold'
+                    ? 'bg-brand-soft text-brand-ink border border-line-strong font-bold'
                     : 'text-ink hover:bg-brand-soft border border-transparent font-normal'
                 }`
               }
             >
-              <MoreHorizontal className="w-5 h-5 shrink-0 text-brand" aria-hidden="true" />
+              <MoreHorizontal className="w-5 h-5 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>{TEXTOS.nav.mas}</span>
             </NavLink>
 
-            <div className="pl-4 space-y-1">
+            <div className="ps-4 space-y-1">
               <NavLink
                 ref={(el) => {
                   itemRefs.current['/model'] = el;
@@ -179,12 +182,12 @@ export default function Sidebar() {
                 className={({ isActive }) =>
                   `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
                     isActive
-                      ? 'bg-brand-soft text-brand border border-brand font-bold'
+                      ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
                       : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
                   }`
                 }
               >
-                <HelpCircle className="w-4 h-4 shrink-0 text-brand" aria-hidden="true" />
+                <HelpCircle className="w-4 h-4 shrink-0 text-brand-ink" aria-hidden="true" />
                 <span>{TEXTOS.nav.comoFunciona}</span>
               </NavLink>
 
@@ -197,13 +200,31 @@ export default function Sidebar() {
                 className={({ isActive }) =>
                   `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
                     isActive
-                      ? 'bg-brand-soft text-brand border border-brand font-bold'
+                      ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
                       : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
                   }`
                 }
               >
-                <Wrench className="w-4 h-4 shrink-0 text-brand" aria-hidden="true" />
+                <Wrench className="w-4 h-4 shrink-0 text-brand-ink" aria-hidden="true" />
                 <span>{TEXTOS.nav.modoTecnico}</span>
+              </NavLink>
+
+              <NavLink
+                ref={(el) => {
+                  itemRefs.current['/ajustes'] = el;
+                }}
+                to="/ajustes"
+                onClick={(e) => handleNavClick(e, '/ajustes')}
+                className={({ isActive }) =>
+                  `flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-label interactive-press ${
+                    isActive
+                      ? 'bg-brand-soft text-brand-ink border border-brand-ink font-bold'
+                      : 'text-ink-muted hover:text-ink hover:bg-brand-soft border border-transparent font-normal'
+                  }`
+                }
+              >
+                <Settings className="w-4 h-4 shrink-0 text-brand-ink" aria-hidden="true" />
+                <span>{TEXTOS.nav.ajustes}</span>
               </NavLink>
             </div>
           </div>

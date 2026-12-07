@@ -18,7 +18,7 @@ export default function PageContainer({
         <div
           className={`flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
             compact ? 'pb-3' : 'pb-4'
-          } border-b border-line`}
+          } border-b border-line qw-page-header`}
         >
           <div className="space-y-1 min-w-0">
             {title && (
@@ -33,7 +33,7 @@ export default function PageContainer({
             )}
           </div>
           {actions && (
-            <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto max-w-full">
+            <div className="flex flex-wrap items-center gap-2 self-end lg:self-auto max-w-full qw-page-actions">
               {actions}
             </div>
           )}

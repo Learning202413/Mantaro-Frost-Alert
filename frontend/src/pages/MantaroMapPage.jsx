@@ -9,6 +9,7 @@ import {
   Polygon,
   Popup,
   Tooltip,
+  ZoomControl,
   useMap
 } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -19,6 +20,7 @@ import Button from '../components/Button';
 import QueSignifica from '../components/QueSignifica';
 import StaggerBlock from '../components/StaggerBlock';
 import { useStation } from '../context/StationContext';
+import { useSettings } from '../hooks/useSettings';
 import { useMotionSettings } from '../utils/motion';
 import { MANTARO_CORRIDOR_ZONES } from '../services/weatherService';
 import {
@@ -176,6 +178,7 @@ export default function MantaroMapPage() {
   } = useStation();
 
   const [tileLayerKey, setTileLayerKey] = useState('osm');
+  const { settings } = useSettings();
   const { reducedMotion } = useMotionSettings();
   const [markersEntered, setMarkersEntered] = useState(false);
 
@@ -249,7 +252,7 @@ export default function MantaroMapPage() {
           >
             {TEXTOS.acciones.actualizarDatos}
           </Button>
-          <div className="hidden sm:flex flex-wrap items-center gap-1 bg-surface border border-line rounded-lg p-1 text-label max-w-full">
+          <div className="hidden sm:flex flex-wrap items-center gap-1 bg-surface border border-line-strong rounded-lg p-1 text-label max-w-full">
             <span className="px-2 text-ink-muted">{TEXTOS.mapa.vistaLabel}</span>
             {Object.entries(TILE_LAYERS).map(([key, layer]) => (
               <button
@@ -258,7 +261,7 @@ export default function MantaroMapPage() {
                 onClick={() => setTileLayerKey(key)}
                 className={`min-h-11 px-3 py-1 rounded-lg text-label transition-colors cursor-pointer ${
                   tileLayerKey === key
-                    ? 'bg-brand text-surface font-bold'
+                    ? 'bg-brand text-on-brand font-bold'
                     : 'text-ink hover:bg-brand-soft font-normal'
                 }`}
               >
@@ -349,7 +352,7 @@ export default function MantaroMapPage() {
         >
           <div className="p-3 sm:p-4 bg-bg border-b border-line space-y-2">
             <div className="flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+              <MapPin className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
               <span className="text-label font-bold text-ink">
                 {TEXTOS.mapa.leyendaTitulo}
               </span>
@@ -406,14 +409,19 @@ export default function MantaroMapPage() {
             </div>
           </div>
 
-          <div className="h-[340px] sm:h-[420px] lg:h-[520px] w-full relative z-0">
+          <div data-tile-layer={tileLayerKey} className="h-[340px] sm:h-[420px] lg:h-[520px] w-full relative z-0">
             <MapContainer
               center={MAP_CENTER}
               zoom={DEFAULT_ZOOM}
+              zoomControl={false}
               scrollWheelZoom={true}
               className="h-full w-full"
               style={{ background: 'var(--color-bg)' }}
             >
+              <ZoomControl
+                key={settings.hand}
+                position={settings.hand === 'left' ? 'topleft' : 'topright'}
+              />
               <MapController
                 center={[selectedZone.latitude, selectedZone.longitude]}
                 zoom={DEFAULT_ZOOM}
@@ -428,7 +436,7 @@ export default function MantaroMapPage() {
               <Polygon
                 positions={CORRIDOR_POLYGON}
                 pathOptions={{
-                  color: 'var(--color-brand)',
+                  color: 'var(--color-brand-ink)',
                   weight: 2,
                   dashArray: '6, 6',
                   fillColor: 'var(--color-brand-soft)',
@@ -483,7 +491,7 @@ export default function MantaroMapPage() {
 
                     <Popup>
                       <div className="p-1 text-ink text-label space-y-2">
-                        <div className="font-bold text-card text-brand">{station.name.split(' (')[0]}</div>
+                        <div className="font-bold text-card text-brand-ink">{station.name.split(' (')[0]}</div>
                         <div className="grid grid-cols-2 gap-2 text-label">
                           <div><span className="whitespace-nowrap">{TEXTOS.app.horaClaveLectura}</span>: <strong>{formatTemp(weather?.TT_18, 1)}</strong></div>
                           <div>Humedad <span className="whitespace-nowrap">{TEXTOS.app.aLas6CortoPm}</span>: <strong>{formatHumidity(weather?.HR_18, 0)}</strong></div>
@@ -493,7 +501,7 @@ export default function MantaroMapPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedZoneId(station.id)}
-                          className="w-full min-h-11 py-2 px-3 text-center bg-brand text-surface rounded-lg font-bold text-label hover:bg-brand-hover cursor-pointer"
+                          className="w-full min-h-11 py-2 px-3 text-center bg-brand text-on-brand rounded-lg font-bold text-label hover:bg-brand-hover cursor-pointer"
                         >
                           {TEXTOS.mapa.popupVerDetalles}
                         </button>
@@ -520,8 +528,8 @@ export default function MantaroMapPage() {
                   onClick={() => setSelectedZoneId(zone.id)}
                   className={`min-h-11 p-3 rounded-xl border text-left card-interactive hover-lift cursor-pointer space-y-2 ${
                     isSelected
-                      ? 'bg-brand-soft border-brand text-ink'
-                      : 'bg-surface border-line hover:bg-brand-soft text-ink'
+                      ? 'bg-brand-soft border-brand-ink text-ink'
+                      : 'bg-surface border-line-strong hover:bg-brand-soft text-ink'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -536,7 +544,7 @@ export default function MantaroMapPage() {
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-body text-brand font-bold">
+                    <span className="text-body text-brand-ink font-bold">
                       {formatTemp(weather?.TT_18, 1)}
                     </span>
                     <span className="text-label text-ink-muted">
@@ -573,7 +581,7 @@ export default function MantaroMapPage() {
 
             <div className="p-3 bg-bg border border-line rounded-xl space-y-1">
               <div className="flex items-center gap-2 text-label font-bold text-ink">
-                <ShieldAlert className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                <ShieldAlert className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                 <span>{TEXTOS.mapa.comoEstaAhora}</span>
               </div>
               <p className="text-label text-ink-muted">
@@ -619,7 +627,7 @@ export default function MantaroMapPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
                     <div className="flex items-center gap-2 text-ink-muted text-label">
-                      <Thermometer className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <Thermometer className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                       <span>
                         Temperatura <span className="whitespace-nowrap">{TEXTOS.app.aLas6CortoPm}</span>
                       </span>
@@ -631,7 +639,7 @@ export default function MantaroMapPage() {
 
                   <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
                     <div className="flex items-center gap-2 text-ink-muted text-label">
-                      <Droplets className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <Droplets className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                       <span>
                         Humedad <span className="whitespace-nowrap">{TEXTOS.app.aLas6CortoPm}</span>
                       </span>
@@ -644,7 +652,7 @@ export default function MantaroMapPage() {
 
                   <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
                     <div className="flex items-center gap-2 text-ink-muted text-label">
-                      <Wind className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <Wind className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                       <span>{TEXTOS.mapa.viento}</span>
                     </div>
                     <div className="text-card font-bold text-ink">
@@ -655,7 +663,7 @@ export default function MantaroMapPage() {
 
                   <div className="p-3 rounded-xl bg-bg border border-line space-y-1">
                     <div className="flex items-center gap-2 text-ink-muted text-label">
-                      <ThermometerSnowflake className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <ThermometerSnowflake className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                       <span>{TEXTOS.mapa.minimaHoy}</span>
                     </div>
                     <div className="text-card font-bold text-ink">
@@ -666,7 +674,7 @@ export default function MantaroMapPage() {
 
                   <div className="p-3 rounded-xl bg-bg border border-line space-y-1 sm:col-span-2">
                     <div className="flex items-center gap-2 text-ink-muted text-label">
-                      <CloudRain className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                      <CloudRain className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                       <span>{TEXTOS.mapa.lluviaTarde}</span>
                     </div>
                     <div className="text-card font-bold text-ink">
@@ -679,7 +687,7 @@ export default function MantaroMapPage() {
 
             <div className="p-3 rounded-xl bg-brand-soft border border-line space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2 text-label">
-                <span className="font-bold text-brand">
+                <span className="font-bold text-brand-ink">
                   {TEXTOS.mapa.puntoRocio}: {formatTemp(selectedDewPoint.dewPoint, 1)}
                 </span>
                 <span className="text-ink-muted">
@@ -691,8 +699,8 @@ export default function MantaroMapPage() {
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-brand-soft border border-brand space-y-2">
-              <div className="flex items-center gap-2 text-label font-bold text-brand">
+            <div className="p-4 rounded-xl bg-brand-soft border border-brand-ink space-y-2">
+              <div className="flex items-center gap-2 text-label font-bold text-brand-ink">
                 <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{TEXTOS.mapa.queHacerZona}</span>
               </div>

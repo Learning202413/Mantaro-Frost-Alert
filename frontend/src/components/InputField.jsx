@@ -42,7 +42,7 @@ export default function InputField({
           >
             <span>{label}</span>
             {required && (
-              <span className="text-brand font-bold" title="Campo obligatorio">
+              <span className="text-brand-ink font-bold" title="Campo obligatorio">
                 *
               </span>
             )}
@@ -54,7 +54,7 @@ export default function InputField({
                 type="button"
                 aria-expanded={showExplanation}
                 onClick={() => setShowExplanation((prev) => !prev)}
-                className="min-h-11 min-w-11 flex items-center justify-center text-brand hover:bg-brand-soft rounded-lg transition-colors cursor-pointer"
+                className="min-h-11 min-w-11 flex items-center justify-center text-brand-ink hover:bg-brand-soft rounded-lg transition-colors cursor-pointer"
                 title="Ver explicación sencilla"
                 aria-label="Ver explicación sencilla"
               >
@@ -86,14 +86,14 @@ export default function InputField({
           disabled={disabled}
           className={`w-full min-h-11 rounded-lg bg-surface border px-3 py-2 text-body text-ink placeholder:text-ink-muted transition-colors duration-150 ${
             error || isOutOfRange
-              ? 'border-brand bg-brand-soft'
-              : 'border-line hover:border-brand focus:border-brand'
+              ? 'border-brand-ink bg-brand-soft'
+              : 'border-line-strong hover:border-brand-ink focus:border-brand-ink'
           } ${unit ? 'pr-24' : ''}`}
         />
 
         {unit && (
           <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-            <span className="text-label font-normal text-brand bg-brand-soft px-2 py-1 rounded-lg border border-line">
+            <span className="text-label font-normal text-brand-ink bg-brand-soft px-2 py-1 rounded-lg border border-line">
               {unit}
             </span>
           </div>
@@ -101,15 +101,15 @@ export default function InputField({
       </div>
 
       {showExplanation && farmerExplanation && (
-        <div className="p-3 rounded-lg bg-brand-soft border border-brand text-ink text-label">
-          <span className="font-bold text-brand block mb-1">Qué significa para el cultivo:</span>
+        <div className="p-3 rounded-lg bg-brand-soft border border-brand-ink text-ink text-label">
+          <span className="font-bold text-brand-ink block mb-1">Qué significa para el cultivo:</span>
           {farmerExplanation}
         </div>
       )}
 
       {isOutOfRange && !error && (
-        <div className="flex items-start gap-2 text-label text-ink bg-brand-soft border border-brand rounded-lg p-3">
-          <AlertTriangle className="w-4 h-4 text-brand shrink-0 mt-1" aria-hidden="true" />
+        <div className="flex items-start gap-2 text-label text-ink bg-brand-soft border border-brand-ink rounded-lg p-3">
+          <AlertTriangle className="w-4 h-4 text-brand-ink shrink-0 mt-1" aria-hidden="true" />
           <span>
             Valor fuera de lo habitual ({min} a {max} {unit || ''}). Revisa el número ingresado.
           </span>
@@ -121,8 +121,8 @@ export default function InputField({
       )}
 
       {error && (
-        <div className="flex items-start gap-2 text-label text-ink bg-brand-soft border border-brand rounded-lg p-3">
-          <AlertTriangle className="w-4 h-4 text-brand shrink-0 mt-1" aria-hidden="true" />
+        <div className="flex items-start gap-2 text-label text-ink bg-brand-soft border border-brand-ink rounded-lg p-3">
+          <AlertTriangle className="w-4 h-4 text-brand-ink shrink-0 mt-1" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}

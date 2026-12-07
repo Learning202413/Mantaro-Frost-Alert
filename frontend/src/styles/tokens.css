@@ -1,18 +1,30 @@
 :root {
-  /* Marca y neutros */
-  --color-brand: #1D4E7A;          /* azul andino: botones, enlaces, menú activo */
-  --color-brand-hover: #173F63;    /* derivado oscuro del anterior, solo para hover/pressed */
+  color-scheme: light;
+
+  /* Marca y neutros (claro) */
+  --color-brand: #1D4E7A;          /* azul andino: relleno de botones y barra activa */
+  --color-brand-hover: #173F63;    /* derivado oscuro para hover/pressed */
   --color-brand-soft: #E4EEF6;     /* azul escarcha: selección y fondos suaves */
+  --color-brand-ink: #1D4E7A;      /* marca como texto o icono sobre superficies claras */
+  --color-on-brand: #FFFFFF;       /* texto/icono blanco sobre --color-brand */
+  --color-on-warn: #2A2118;        /* texto/icono oscuro sobre amarillo de precaución */
   --color-bg: #F6F1E7;             /* paja de ichu: fondo de página */
   --color-surface: #FFFFFF;        /* tarjetas */
   --color-text: #2A2118;           /* tierra oscura: texto principal */
   --color-text-muted: #5E5144;     /* tierra media: texto secundario */
-  --color-border: #D9CFBE;         /* tierra clara: bordes y divisiones */
+  --color-border: #D9CFBE;         /* tierra clara: divisiones suaves */
+  --color-border-strong: #8E7D6A;  /* bordes de campos y controles (>= 3:1) */
+  --color-backdrop: rgba(23, 19, 15, 0.55); /* velo oscuro constante para modales */
 
   /* Semáforo de riesgo de helada (USO EXCLUSIVO para estado de riesgo) */
   --risk-ok-solid: #217A47;   --risk-ok-bg: #E2F2E7;   --risk-ok-text: #14502E;
   --risk-warn-solid: #F2B01E; --risk-warn-bg: #FFF0C7; --risk-warn-text: #5C3A00;
   --risk-danger-solid: #C62828; --risk-danger-bg: #FBE0DC; --risk-danger-text: #7F1717;
+
+  /* Tamaños de texto del Lector Inmersivo */
+  --reader-size-normal: 20px;
+  --reader-size-large: 28px;
+  --reader-size-xlarge: 36px;
 
   /* Movimiento */
   --dur-fast: 120ms;
@@ -21,4 +33,32 @@
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   --ease-in: cubic-bezier(.4, 0, 1, 1);
   --stagger: 60ms;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #17130F;
+  --color-surface: #211B15;
+  --color-border: #3B3228;
+  --color-border-strong: #8C7B68;  /* >= 3:1 sobre superficies oscuras y --color-brand-soft */
+  --color-backdrop: rgba(8, 6, 4, 0.75);
+  --color-text: #F3ECDF;
+  --color-text-muted: #BFB2A1;
+  --color-brand: #2F6EA5;
+  --color-brand-hover: #3B7FBF;
+  --color-brand-soft: #1E3448;
+  --color-brand-ink: #8FBDE8;
+  --color-on-brand: #FFFFFF;
+  --color-on-warn: #2A2118;
+
+  --risk-ok-bg: #12301F;
+  --risk-ok-solid: #3DAE72;
+  --risk-ok-text: #9BE3B8;
+  --risk-warn-bg: #3A2D0B;
+  --risk-warn-solid: #F2B01E;
+  --risk-warn-text: #FFD87A;
+  --risk-danger-bg: #3D1715;
+  --risk-danger-solid: #FF7A70;
+  --risk-danger-text: #FFB4AE;
 }

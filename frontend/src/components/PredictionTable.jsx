@@ -123,7 +123,7 @@ export default function PredictionTable({
                   {formatDateWords(target || cutoff)}
                 </div>
                 <div className="flex items-center gap-1 text-label text-ink-muted">
-                  <MapPin className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+                  <MapPin className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
                   <span>{zoneName}</span>
                 </div>
               </div>

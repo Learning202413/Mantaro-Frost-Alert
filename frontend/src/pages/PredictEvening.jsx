@@ -3,10 +3,13 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import PageContainer from '../components/PageContainer';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
+import ImmersiveReader from '../components/ImmersiveReader';
 import StaggerBlock from '../components/StaggerBlock';
 import RazonesPronostico from '../components/RazonesPronostico';
 import { useStation } from '../context/StationContext';
+import { useSettings } from '../hooks/useSettings';
 import { useMotionSettings, useCountUpTemp } from '../utils/motion';
+import { construirGuionLectura } from '../utils/lecturaVoz';
 import { frostPredictionService } from '../services/frostPredictionService';
 import {
   MANTARO_CORRIDOR_ZONES,
@@ -48,7 +51,8 @@ import {
   Check,
   X,
   Wrench,
-  Sparkles
+  Sparkles,
+  Volume2
 } from 'lucide-react';
 
 const LAST_TODAY_CACHE_KEY = 'mantaro_today_last_prediction_cache';
@@ -176,8 +180,10 @@ export default function PredictEvening() {
   const [expandedRecId, setExpandedRecId] = useState(null);
   const [expandedGlossaryKey, setExpandedGlossaryKey] = useState(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
+  const [showReaderModal, setShowReaderModal] = useState(false);
   const [showEarlyEstimate, setShowEarlyEstimate] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { settings } = useSettings();
 
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -388,6 +394,19 @@ export default function PredictEvening() {
       : TEXTOS.riesgo.titularEstaNoche[activeRisk.code];
   }, [activeRisk, isDawnActive]);
 
+  const readerPhrases = useMemo(() => {
+    if (!activeResult || !activeRisk) return [];
+    return construirGuionLectura({
+      zona: friendlyZoneName,
+      esMadrugada: isDawnActive,
+      nivelRiesgo: activeRisk.label,
+      temperaturaMinC: activeResult.predictedTminC,
+      horaMasFria: TEXTOS.app.horaMinimaAmanecer,
+      margenErrorC: 0.9,
+      recomendaciones
+    });
+  }, [activeResult, activeRisk, friendlyZoneName, isDawnActive, recomendaciones]);
+
   const dataOriginPill = useMemo(() => {
     if (activeEntry?.isDemo) {
       return TEXTOS.hoy.conDatosPildora('ejemplo', TEXTOS.app.horaClaveLectura);
@@ -489,9 +508,9 @@ export default function PredictEvening() {
         onClick={() => setShowZonePicker((prev) => !prev)}
         aria-expanded={showZonePicker}
         aria-haspopup="dialog"
-        className="min-h-11 px-3 py-2 rounded-lg bg-surface border border-line hover:bg-brand-soft inline-flex items-center gap-2 text-label font-bold text-ink transition-colors cursor-pointer"
+        className="min-h-11 px-3 py-2 rounded-lg bg-surface border border-line-strong hover:bg-brand-soft inline-flex items-center gap-2 text-label font-bold text-ink transition-colors cursor-pointer"
       >
-        <MapPin className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+        <MapPin className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
         <span>{TEXTOS.acciones.cambiarZona}</span>
         <ChevronDown
           className={`w-4 h-4 text-ink-muted shrink-0 chevron-rotate ${
@@ -504,7 +523,7 @@ export default function PredictEvening() {
       {showZonePicker && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-ink/50 md:bg-transparent"
+            className="fixed inset-0 z-40 bg-backdrop md:bg-transparent"
             onClick={() => setShowZonePicker(false)}
             aria-hidden="true"
           />
@@ -513,7 +532,7 @@ export default function PredictEvening() {
             role="dialog"
             aria-modal="true"
             aria-label={TEXTOS.hoy.elegirZonaTitulo}
-            className="fixed inset-x-0 bottom-0 top-10 z-50 rounded-t-2xl border-t border-line bg-surface p-4 flex flex-col gap-3 overflow-y-auto md:absolute md:inset-auto md:top-full md:left-0 lg:left-auto lg:right-0 md:mt-2 md:w-80 md:max-h-96 md:rounded-xl md:border md:p-4"
+            className="fixed inset-x-0 bottom-0 top-10 z-50 rounded-t-2xl border-t border-line bg-surface p-4 flex flex-col gap-3 overflow-y-auto md:absolute md:inset-auto md:top-full md:left-0 lg:left-auto lg:right-0 md:mt-2 md:w-80 md:max-h-96 md:rounded-xl md:border md:p-4 qw-zone-popover"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-line">
               <div>
@@ -541,8 +560,8 @@ export default function PredictEvening() {
                     onClick={() => handleSelectZone(zone.id)}
                     className={`min-h-11 p-3 text-left rounded-xl border flex items-center justify-between gap-2 interactive-press cursor-pointer ${
                       isSelected
-                        ? 'bg-brand-soft border-brand text-brand font-bold'
-                        : 'bg-bg border-line text-ink hover:bg-brand-soft font-normal'
+                        ? 'bg-brand-soft border-brand-ink text-brand-ink font-bold'
+                        : 'bg-bg border-line-strong text-ink hover:bg-brand-soft font-normal'
                     }`}
                   >
                     <div>
@@ -551,7 +570,7 @@ export default function PredictEvening() {
                         {zone.province} · {zone.department}
                       </div>
                     </div>
-                    {isSelected && <Check className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />}
+                    {isSelected && <Check className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -576,9 +595,9 @@ export default function PredictEvening() {
         >
           <div className="flex items-start gap-2 text-label text-ink">
             {!isOnline ? (
-              <WifiOff className="w-5 h-5 text-brand shrink-0 mt-1" aria-hidden="true" />
+              <WifiOff className="w-5 h-5 text-brand-ink shrink-0 mt-1" aria-hidden="true" />
             ) : (
-              <AlertTriangle className="w-5 h-5 text-brand shrink-0 mt-1" aria-hidden="true" />
+              <AlertTriangle className="w-5 h-5 text-brand-ink shrink-0 mt-1" aria-hidden="true" />
             )}
             <div className="space-y-1">
               <p className="font-bold text-ink">{errorMsg}</p>
@@ -609,14 +628,14 @@ export default function PredictEvening() {
       {isDaytimeSummaryOnly ? (
         <div className="space-y-4 sm:space-y-6">
           <StaggerBlock index={0}>
-            <section className="rounded-xl border border-brand bg-brand-soft p-4 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <section className="rounded-xl border border-brand-ink bg-brand-soft p-4 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div className="flex items-start gap-3">
-                <Clock className="w-6 h-6 text-brand shrink-0 mt-1" aria-hidden="true" />
+                <Clock className="w-6 h-6 text-brand-ink shrink-0 mt-1" aria-hidden="true" />
                 <div className="space-y-1">
                   <h2 className="text-card font-bold text-ink">
                     {TEXTOS.hoy.listoALas6pm}
                   </h2>
-                  <p className="text-body font-bold text-brand">
+                  <p className="text-body font-bold text-brand-ink">
                     {countdown.text}
                   </p>
                 </div>
@@ -645,14 +664,27 @@ export default function PredictEvening() {
                     {TEXTOS.hoy.conDatosPildora('ayer', TEXTOS.app.horaClaveLectura)}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setShowDetailsModal(true)}
-                >
-                  {TEXTOS.acciones.verDetallesPronostico}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2 qw-action-group">
+                  {settings.reader.enabled && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      icon={Volume2}
+                      onClick={() => setShowReaderModal(true)}
+                    >
+                      {TEXTOS.acciones.escuchar}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowDetailsModal(true)}
+                  >
+                    {TEXTOS.acciones.verDetallesPronostico}
+                  </Button>
+                </div>
               </section>
             </StaggerBlock>
           )}
@@ -701,7 +733,7 @@ export default function PredictEvening() {
       ) : activeResult && activeRisk ? (
         <div className="space-y-4 sm:space-y-6">
           {!demoState.active && period === 'DAYTIME' && showEarlyEstimate && (
-            <div className="rounded-xl border border-brand bg-brand-soft px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl border border-brand-ink bg-brand-soft px-4 py-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-label font-bold text-ink">
                 {TEXTOS.hoy.etiquetaAdelantada} · {countdown.text}
               </span>
@@ -793,6 +825,22 @@ export default function PredictEvening() {
                   </div>
                 </div>
               </div>
+
+              {settings.reader.enabled && (
+                <div
+                  className="pt-3 border-t flex flex-wrap items-center justify-end gap-2 qw-action-group"
+                  style={{ borderColor: dividerColor }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setShowReaderModal(true)}
+                    className="min-h-12 px-4 py-2 rounded-lg bg-surface hover:bg-brand-soft text-ink border border-line-strong font-bold text-body inline-flex items-center justify-center gap-2 interactive-press hover-lift cursor-pointer"
+                  >
+                    <Volume2 className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
+                    <span>{TEXTOS.acciones.escuchar}</span>
+                  </button>
+                </div>
+              )}
             </section>
 
             {/* Nota de próximo pronóstico fuera de la tarjeta */}
@@ -828,7 +876,7 @@ export default function PredictEvening() {
                             className="w-full min-h-11 py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-brand-soft rounded-lg interactive-press cursor-pointer"
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand shrink-0">
+                              <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand-ink shrink-0">
                                 <ActionIcon className="w-4 h-4" aria-hidden="true" />
                               </div>
                               <span className="text-body font-normal text-ink">
@@ -877,7 +925,7 @@ export default function PredictEvening() {
                       {TEXTOS.razones.titulo}
                     </span>
                     <ChevronDown
-                      className={`w-5 h-5 text-brand shrink-0 chevron-rotate ${
+                      className={`w-5 h-5 text-brand-ink shrink-0 chevron-rotate ${
                         showWhy ? 'is-open' : ''
                       }`}
                       aria-hidden="true"
@@ -918,7 +966,7 @@ export default function PredictEvening() {
         </div>
       ) : (
         <section className="bg-surface border border-line rounded-xl p-6 text-center space-y-3">
-          <AlertTriangle className="w-8 h-8 text-brand mx-auto" aria-hidden="true" />
+          <AlertTriangle className="w-8 h-8 text-brand-ink mx-auto" aria-hidden="true" />
           <h2 className="text-card font-bold text-ink">
             {TEXTOS.hoy.sinDatosDisponibles}
           </h2>
@@ -940,7 +988,7 @@ export default function PredictEvening() {
         title={TEXTOS.hoy.modalTitulo}
         closeLabel={TEXTOS.acciones.cerrar}
         footer={
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row gap-3 qw-action-group">
             <span className="sr-only" aria-live="polite">
               {copied ? TEXTOS.acciones.resumenCopiado : ''}
             </span>
@@ -956,6 +1004,19 @@ export default function PredictEvening() {
               {copied ? TEXTOS.acciones.resumenCopiado : TEXTOS.acciones.copiarWhatsApp}
             </Button>
 
+            {settings.reader.enabled && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                icon={Volume2}
+                onClick={() => setShowReaderModal(true)}
+                className="w-full sm:w-auto min-h-12"
+              >
+                {TEXTOS.acciones.escuchar}
+              </Button>
+            )}
+
             <Button
               type="button"
               variant="secondary"
@@ -965,7 +1026,7 @@ export default function PredictEvening() {
                 setShowDetailsModal(false);
                 navigate('/explorer');
               }}
-              className="w-full sm:w-auto min-h-11"
+              className="w-full sm:w-auto min-h-12"
             >
               {TEXTOS.acciones.irModoTecnico}
             </Button>
@@ -991,7 +1052,7 @@ export default function PredictEvening() {
                 <h3 className="text-label font-bold text-ink">
                   {TEXTOS.hoy.detalleSeguridad}
                 </h3>
-                <p className="text-card font-bold text-brand">
+                <p className="text-card font-bold text-brand-ink">
                   {TEXTOS.app.margenError}
                 </p>
                 <p className="text-label text-ink-muted">
@@ -1111,6 +1172,12 @@ export default function PredictEvening() {
           </div>
         )}
       </Modal>
+
+      <ImmersiveReader
+        isOpen={showReaderModal}
+        onClose={() => setShowReaderModal(false)}
+        frases={readerPhrases}
+      />
     </PageContainer>
   );
 }

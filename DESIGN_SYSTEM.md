@@ -138,8 +138,58 @@ El movimiento comunica estado (apareció, se abrió, se guardó, cambió el ries
   - Cascada en las primeras 8 tarjetas visibles (`IntersectionObserver`), contadores resumen siempre estáticos, colapso + fade (`200ms`) al eliminar mostrando `"Deshacer"`, acordeón en `"Ver más"`.
 - **Cómo funciona, Más y Modo técnico:**
   - Entrada escalonada de secciones (`<= 6`), acordeones con `grid-template-rows` en detalles técnicos y zonas excluidas, *skeletons* de opacidad pura (`1.2s`).
-  - Interruptor accesible **"Reducir animaciones"** en **Más** y **Modo técnico**.
+  - El interruptor accesible **"Reducir animaciones"** vive ahora en **Ajustes** (`/ajustes`).
 
 ### Accesibilidad y movimiento reducido
-- Se respeta `@media (prefers-reduced-motion: reduce)`, se activa automáticamente modo ligero cuando `navigator.deviceMemory <= 2` y existe el interruptor **"Reducir animaciones"** (guardado en `localStorage` como `qasa_motion_reduced`, clase `<html class="motion-reduced">`, con prioridad sobre todo lo demás).
+- Se respeta `@media (prefers-reduced-motion: reduce)`, se activa automáticamente modo ligero cuando `navigator.deviceMemory <= 2` y existe el interruptor **"Reducir animaciones"** (guardado en `qasa-willay:settings` y clase `<html class="motion-reduced">`, con prioridad sobre todo lo demás).
 - En modo reducido: sin desplazamientos, sin conteo numérico, sin pulsos de borde ni skeletons, `setView(..., { animate: false })` en Leaflet y únicamente transiciones de `opacity` de máximo `100ms`.
+
+---
+
+## 7. Tema oscuro
+
+Soporte explícito mediante `:root[data-theme="dark"]` en `frontend/src/styles/tokens.css`, `color-scheme: light | dark` y actualización dinámica de `<meta name="theme-color">` (`#1D4E7A` en claro, `#17130F` en oscuro). En modo `Automático` sigue a `prefers-color-scheme: dark` en vivo.
+
+### Tokens oscuros aprobados
+- **Superficies y texto:** `--color-bg: #17130F`, `--color-surface: #211B15`, `--color-border: #3B3228`, `--color-border-strong: #8C7B68` (claro `#8E7D6A`, contraste `>= 3:1` para campos y botones), `--color-text: #F3ECDF`, `--color-text-muted: #BFB2A1`, `--color-backdrop: rgba(8, 6, 4, 0.75)`.
+- **Marca (`--color-brand` vs `--color-brand-ink`):**
+  - `--color-brand: #2F6EA5` (`--color-brand-hover: #3B7FBF`, `--color-brand-soft: #1E3448`) queda reservado exclusivamente para rellenos de botones, barras activas y avisos de marca con texto blanco (`--color-on-brand: #FFFFFF`).
+  - `--color-brand-ink` (`#1D4E7A` en claro, `#8FBDE8` en oscuro) es obligatorio para usar la marca como **texto, enlaces, ítem activo o icono** sobre superficies.
+- **Semáforo oscuro:**
+  - Sin riesgo: `--risk-ok-bg: #12301F`, `--risk-ok-solid: #3DAE72`, `--risk-ok-text: #9BE3B8`.
+  - Precaución: `--risk-warn-bg: #3A2D0B`, `--risk-warn-solid: #F2B01E`, `--risk-warn-text: #FFD87A` (sobre `--risk-warn-solid` usar siempre `--color-on-warn: #2A2118`).
+  - Helada probable: `--risk-danger-bg: #3D1715`, `--risk-danger-solid: #FF7A70`, `--risk-danger-text: #FFB4AE`.
+- **Mapa (Leaflet) y logo:**
+  - Solo `.leaflet-tile-pane` de las vistas `Estándar` (`osm`) y `Relieve` (`topo`) reciben `filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9)` en oscuro; **nunca** `Satelital` ni los marcadores. Popups, tooltips y controles usan `--color-surface` y `--color-text`.
+  - El logo `QASA WILLAY` no se invierte ni filtra; en oscuro lleva `outline: 1px solid var(--color-border)`.
+
+---
+
+## 8. Mano dominante
+
+Controlado mediante `html[data-hand="right" | "left"]` con cambio instantáneo (sin animación) y sin `dir="rtl"`:
+
+- **Escritorio y tablet (`>= 768 px`):** en `data-hand="left"`, la barra lateral pasa al borde derecho (`flex-direction: row-reverse` en `.qw-app-shell`), su línea divisoria y el indicador activo de `4 px` pasan al borde opuesto.
+- **Celular (`< 768 px`) y acciones:** `.qw-mobile-nav` invierte visualmente el orden (`Más, Historial, Mapa, Hoy`) manteniendo el orden lógico del DOM para tabulación y lectores de pantalla (`Saltar al contenido` al inicio); `.qw-page-header`, `.qw-page-actions`, `.qw-action-group` y `.qw-reader-controls` alinean las acciones principales hacia la mano izquierda y el control de zoom de Leaflet pasa a `topleft`.
+- Los íconos direccionales (flechas, chevrons de acordeón) nunca se espejan.
+
+---
+
+## 9. Lector inmersivo
+
+Servicio desacoplado (`frontend/src/services/speech.ts`) sobre `window.speechSynthesis` con prioridad de voz en español (`es-PE`, `es-419`, `es-MX`, `es-US`, `es-ES`, cualquier `es-*`), reproducción frase por frase (`Lenta 0.8`, `Normal 1.0`, `Rápida 1.2`) y guion natural (`frontend/src/utils/lecturaVoz.ts`) generado desde los datos mostrados en **Hoy**.
+
+- **Tamaños de lectura (`data-reader-size`):** `--reader-size-normal: 20px`, `--reader-size-large: 28px`, `--reader-size-xlarge: 36px`, `line-height: 1.6`, ancho máximo `60ch`, alineado a la izquierda en `Atkinson Hyperlegible Next`.
+- **Controles:** botón **"Escuchar"** (`>= 48 px`) en **Hoy** y en el modal de detalles; barra inferior en Modo lectura con botones de mínimo `56 px` (`Anterior`, `Reproducir/Pausar`, `Siguiente`), selector de velocidad, barra de progreso `"Frase X de N"`, resaltado opcional (`--color-brand-soft`) y detención automática al cerrar o cambiar de pantalla.
+- **Estados:** cargando voces, sin voz española instalada (mantiene lectura visual completa), error de reproducción y sin pronóstico disponible. No implementa ni promete voz en quechua.
+
+---
+
+## 10. Ajustes
+
+Ruta `/ajustes` (accesible debajo de `Modo técnico` en la barra lateral y dentro de `Más` en móvil) respaldada por `SettingsContext` + `useSettings` y persistida en `localStorage` bajo la clave `"qasa-willay:settings"`:
+
+- **Esquema versionado:** `{ v: 1, theme: "auto" | "light" | "dark", hand: "right" | "left", reader: { enabled: true, rate: "normal" | "slow" | "fast", size: "normal" | "large" | "xlarge", highlight: true }, reduceMotion: false }`.
+- **Valores por defecto:** `theme: "auto"`, `hand: "right"`, `reader: { enabled: true, rate: "normal", size: "normal", highlight: true }`, `reduceMotion: false`.
+- **Hidratación sin destello:** script inline en `<head>` de `frontend/index.html` lee `"qasa-willay:settings"` antes de cargar React y fija `data-theme`, `data-hand`, `data-reader-size`, `color-scheme`, `<meta name="theme-color">` y `.motion-reduced`.
+- Cada cambio aplica al instante sin botón `"Guardar"` con aviso breve `"Guardado"` (`aria-live="polite"`) y confirmación antes de `"Restablecer ajustes"`.

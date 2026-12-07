@@ -38,7 +38,8 @@ export const TEXTOS = {
     historial: 'Historial',
     mas: 'Más',
     comoFunciona: 'Cómo funciona esta alerta',
-    modoTecnico: 'Modo técnico'
+    modoTecnico: 'Modo técnico',
+    ajustes: 'Ajustes'
   },
 
   acciones: {
@@ -46,6 +47,7 @@ export const TEXTOS = {
     actualizar: 'Actualizar',
     actualizarDatos: 'Actualizar datos',
     cerrar: 'Cerrar',
+    escuchar: 'Escuchar',
     eliminar: 'Eliminar',
     ver: 'Ver',
     verMas: 'Ver más',

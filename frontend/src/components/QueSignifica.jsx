@@ -23,7 +23,7 @@ export default function QueSignifica({ term, title, text, showTerm = false, clas
         aria-label={TEXTOS.glosario.ariaBoton(resolvedTitle)}
         title={TEXTOS.glosario.ariaBoton(resolvedTitle)}
         onClick={() => setOpen((prev) => !prev)}
-        className="min-h-11 min-w-11 px-2 py-1 inline-flex items-center justify-center gap-1 rounded-lg text-brand hover:bg-brand-soft interactive-press cursor-pointer"
+        className="min-h-11 min-w-11 px-2 py-1 inline-flex items-center justify-center gap-1 rounded-lg text-brand-ink hover:bg-brand-soft interactive-press cursor-pointer"
       >
         <HelpCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
         <span className="text-label font-bold">
@@ -37,7 +37,7 @@ export default function QueSignifica({ term, title, text, showTerm = false, clas
             role="note"
             className="p-3 rounded-lg bg-brand-soft border border-line text-label text-ink max-w-sm"
           >
-            <span className="font-bold text-brand">{resolvedTitle}: </span>
+            <span className="font-bold text-brand-ink">{resolvedTitle}: </span>
             <span>{resolvedText}</span>
           </div>
         </div>

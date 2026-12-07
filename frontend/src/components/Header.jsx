@@ -41,7 +41,7 @@ export default function Header() {
               src="/brand/logo-qasa-willay-96.png"
               srcSet="/brand/logo-qasa-willay-192.png 2x"
               alt=""
-              className="w-10 h-10 object-contain shrink-0"
+              className="w-10 h-10 object-contain shrink-0 qw-logo"
             />
             <span className="text-card font-bold text-ink whitespace-nowrap">
               {TEXTOS.app.nombre}
@@ -49,7 +49,7 @@ export default function Header() {
           </div>
 
           <div className="flex items-center gap-2 text-ink shrink-0">
-            <MapPin className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+            <MapPin className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
             <span className="text-label md:text-body font-bold text-ink whitespace-nowrap">
               {shortZoneLabel}
             </span>
@@ -68,7 +68,7 @@ export default function Header() {
         {/* Línea 2 (móvil/tablet): Fecha y hora actual de Perú + actualizado */}
         <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 lg:gap-3 text-label text-ink-muted">
           <div className="flex items-center gap-2 text-ink">
-            <Clock className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+            <Clock className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
             <span>{formatDateTimePeru(nowMs)}</span>
           </div>
           {!isTodayScreen && (
@@ -93,9 +93,9 @@ export default function Header() {
         >
           <div className="flex items-start gap-2 text-label text-ink">
             {!isOnline ? (
-              <WifiOff className="w-4 h-4 text-brand shrink-0 mt-1" aria-hidden="true" />
+              <WifiOff className="w-4 h-4 text-brand-ink shrink-0 mt-1" aria-hidden="true" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-brand shrink-0 mt-1" aria-hidden="true" />
+              <AlertTriangle className="w-4 h-4 text-brand-ink shrink-0 mt-1" aria-hidden="true" />
             )}
             <span>
               {!isOnline ? TEXTOS.encabezado.sinConexion : weatherError}

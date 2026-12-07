@@ -130,7 +130,7 @@ export default function Modal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 lg:p-6 bg-ink/50 ${
+      className={`fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 lg:p-6 bg-backdrop ${
         isExiting ? 'modal-backdrop-exit' : 'modal-backdrop-enter'
       }`}
       onMouseDown={(e) => {

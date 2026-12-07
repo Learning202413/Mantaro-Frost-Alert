@@ -166,7 +166,7 @@ export default function PredictionHistory() {
     >
       {!isOnline && (
         <div className="p-3 rounded-xl border border-line bg-brand-soft flex items-center gap-2 text-label text-ink">
-          <WifiOff className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
+          <WifiOff className="w-4 h-4 text-brand-ink shrink-0" aria-hidden="true" />
           <span>{TEXTOS.historial.sinConexion}</span>
         </div>
       )}
@@ -209,7 +209,7 @@ export default function PredictionHistory() {
       {pendingDelete && (
         <div
           role="status"
-          className="rounded-xl border border-brand bg-brand-soft p-3 flex flex-wrap items-center justify-between gap-2"
+          className="rounded-xl border border-brand-ink bg-brand-soft p-3 flex flex-wrap items-center justify-between gap-2"
         >
           <span className="text-label font-bold text-ink">
             {TEXTOS.historial.alertaEliminadaUndo}
@@ -236,7 +236,7 @@ export default function PredictionHistory() {
 
       {fetchError && (
         <div className="rounded-xl border border-line bg-surface p-6 text-center space-y-3">
-          <AlertTriangle className="w-8 h-8 text-brand mx-auto" aria-hidden="true" />
+          <AlertTriangle className="w-8 h-8 text-brand-ink mx-auto" aria-hidden="true" />
           <p className="text-card font-bold text-ink">{fetchError}</p>
           <Button type="button" variant="primary" size="md" icon={RefreshCw} onClick={fetchHistory}>
             {TEXTOS.acciones.reintentar}
@@ -255,13 +255,13 @@ export default function PredictionHistory() {
             placeholder={TEXTOS.historial.buscarPlaceholder}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full min-h-11 bg-bg border border-line rounded-lg pl-8 pr-3 py-2 text-body text-ink placeholder:text-ink-muted focus:border-brand focus:bg-surface"
+            className="w-full min-h-11 bg-bg border border-line-strong rounded-lg pl-8 pr-3 py-2 text-body text-ink placeholder:text-ink-muted focus:border-brand-ink focus:bg-surface"
           />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-label text-ink-muted flex items-center gap-1">
-            <Filter className="w-4 h-4 text-brand" aria-hidden="true" /> {TEXTOS.historial.filtroLabel}
+            <Filter className="w-4 h-4 text-brand-ink" aria-hidden="true" /> {TEXTOS.historial.filtroLabel}
           </span>
           {['ALL', 'RED', 'YELLOW', 'GREEN'].map((lvl) => {
             const labels = {
@@ -278,8 +278,8 @@ export default function PredictionHistory() {
                 onClick={() => setFilterLevel(lvl)}
                 className={`min-h-11 px-3 py-2 rounded-lg text-label interactive-press cursor-pointer ${
                   isActive
-                    ? 'bg-brand text-surface font-bold'
-                    : 'bg-bg border border-line text-ink hover:bg-brand-soft font-normal'
+                    ? 'bg-brand text-on-brand font-bold border border-brand'
+                    : 'bg-bg border border-line-strong text-ink hover:bg-brand-soft font-normal'
                 }`}
               >
                 {labels[lvl]}

@@ -28,7 +28,7 @@ export default function RazonesPronostico({ inputs, includeRain = true }) {
       <ul className="divide-y divide-line">
         <li className="py-2 sm:py-3 px-1 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand shrink-0">
+            <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand-ink shrink-0">
               <Thermometer className="w-4 h-4" aria-hidden="true" />
             </div>
             <span className="text-body font-normal text-ink">
@@ -43,7 +43,7 @@ export default function RazonesPronostico({ inputs, includeRain = true }) {
 
         <li className="py-2 sm:py-3 px-1 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand shrink-0">
+            <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand-ink shrink-0">
               <Droplets className="w-4 h-4" aria-hidden="true" />
             </div>
             <span className="text-body font-normal text-ink">
@@ -58,7 +58,7 @@ export default function RazonesPronostico({ inputs, includeRain = true }) {
 
         <li className="py-2 sm:py-3 px-1 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand shrink-0">
+            <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand-ink shrink-0">
               <Wind className="w-4 h-4" aria-hidden="true" />
             </div>
             <span className="text-body font-normal text-ink">
@@ -74,7 +74,7 @@ export default function RazonesPronostico({ inputs, includeRain = true }) {
         {hasRainData && (
           <li className="py-2 sm:py-3 px-1 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand shrink-0">
+              <div className="p-2 rounded-lg bg-brand-soft border border-line text-brand-ink shrink-0">
                 <CloudRain className="w-4 h-4" aria-hidden="true" />
               </div>
               <span className="text-body font-normal text-ink">

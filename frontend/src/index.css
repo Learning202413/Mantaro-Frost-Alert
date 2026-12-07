@@ -8,11 +8,16 @@
   --color-brand: var(--color-brand);
   --color-brand-hover: var(--color-brand-hover);
   --color-brand-soft: var(--color-brand-soft);
+  --color-brand-ink: var(--color-brand-ink);
+  --color-on-brand: var(--color-on-brand);
+  --color-on-warn: var(--color-on-warn);
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);
   --color-ink: var(--color-text);
   --color-ink-muted: var(--color-text-muted);
   --color-line: var(--color-border);
+  --color-line-strong: var(--color-border-strong);
+  --color-backdrop: var(--color-backdrop);
 
   --color-risk-ok-solid: var(--risk-ok-solid);
   --color-risk-ok-bg: var(--risk-ok-bg);
@@ -60,14 +65,96 @@
 
   ::selection {
     background-color: var(--color-brand);
-    color: var(--color-surface);
+    color: var(--color-on-brand);
   }
 
   :where(a, button, input, select, textarea, [role="button"], [tabindex]):focus-visible {
-    outline: 3px solid var(--color-brand);
+    outline: 3px solid var(--color-brand-ink);
     outline-offset: 2px;
     transition: outline-offset var(--dur-fast) var(--ease-out);
   }
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  inset-inline-start: 16px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: 0.5rem;
+  background-color: var(--color-brand);
+  color: var(--color-on-brand);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+}
+
+/* Logo en tema oscuro: borde sutil sin invertir ni filtrar la imagen */
+html[data-theme="dark"] .qw-logo {
+  outline: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+
+/* Leaflet en modo oscuro: filtro solo sobre las teselas Estándar y Relieve (nunca Satelital ni marcadores) */
+html[data-theme="dark"] [data-tile-layer="osm"] .leaflet-tile-pane,
+html[data-theme="dark"] [data-tile-layer="topo"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+}
+
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: none;
+}
+
+.leaflet-container .leaflet-tooltip {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: none;
+}
+
+.leaflet-container .leaflet-tooltip-top::before {
+  border-top-color: var(--color-border-strong);
+}
+
+.leaflet-container .leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--color-border-strong);
+}
+
+.leaflet-container .leaflet-tooltip-left::before {
+  border-left-color: var(--color-border-strong);
+}
+
+.leaflet-container .leaflet-tooltip-right::before {
+  border-right-color: var(--color-border-strong);
+}
+
+.leaflet-container .leaflet-control-zoom a,
+.leaflet-container .leaflet-bar a {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.leaflet-container .leaflet-control-zoom a:hover,
+.leaflet-container .leaflet-bar a:hover {
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-ink);
+}
+
+.leaflet-container .leaflet-control-attribution {
+  background-color: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  color: var(--color-text-muted);
+}
+
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--color-brand-ink);
 }
 
 /* Marcadores y tooltips de Leaflet sin estilos por defecto intrusivos */
@@ -314,7 +401,7 @@
 @media (hover: hover) {
   .hover-lift:hover:not(:disabled) {
     transform: translateY(-2px);
-    border-color: var(--color-brand);
+    border-color: var(--color-brand-ink);
   }
 }
 
@@ -621,4 +708,59 @@ html.motion-reduced::view-transition-old(main-content) {
 
 html.motion-reduced::view-transition-new(main-content) {
   animation: qw-fade-in 100ms linear both !important;
+}
+
+/* ==========================================================================
+   MODO ZURDO (data-hand="left"): espejo horizontal instantáneo sin dir="rtl"
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  html[data-hand="left"] .qw-app-shell {
+    flex-direction: row-reverse;
+  }
+
+  html[data-hand="left"] .qw-sidebar {
+    border-right-width: 0;
+    border-left: 1px solid var(--color-border);
+  }
+
+  html[data-hand="left"] .qw-sidebar-indicator {
+    left: auto;
+    right: 0.25rem;
+  }
+}
+
+html[data-hand="left"] .qw-page-actions {
+  align-self: flex-start;
+  justify-content: flex-start;
+}
+
+html[data-hand="left"] .qw-mobile-nav {
+  flex-direction: row-reverse;
+}
+
+html[data-hand="left"] .qw-action-group {
+  justify-content: flex-start;
+}
+
+@media (min-width: 640px) {
+  html[data-hand="left"] .qw-reader-controls {
+    flex-direction: row;
+  }
+}
+
+/* Tamaños del Lector Inmersivo */
+.qw-reader-text {
+  font-family: var(--font-sans);
+  font-size: var(--reader-size-normal);
+  line-height: 1.6;
+  max-width: 60ch;
+}
+
+html[data-reader-size="large"] .qw-reader-text {
+  font-size: var(--reader-size-large);
+}
+
+html[data-reader-size="xlarge"] .qw-reader-text {
+  font-size: var(--reader-size-xlarge);
 }

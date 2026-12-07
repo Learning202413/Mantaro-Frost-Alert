@@ -47,11 +47,11 @@ export default function ModelTransparency() {
               <div
                 key={paso.etiqueta}
                 className={`p-4 rounded-xl border space-y-2 ${
-                  isFinal ? 'border-brand bg-brand-soft' : 'border-line bg-bg'
+                  isFinal ? 'border-brand-ink bg-brand-soft' : 'border-line bg-bg'
                 }`}
               >
-                <div className="flex items-center gap-2 text-label font-bold text-brand">
-                  <div className="p-2 rounded-lg bg-surface border border-line text-brand shrink-0">
+                <div className="flex items-center gap-2 text-label font-bold text-brand-ink">
+                  <div className="p-2 rounded-lg bg-surface border border-line text-brand-ink shrink-0">
                     <StepIcon className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <span>{paso.etiqueta}</span>
@@ -73,14 +73,14 @@ export default function ModelTransparency() {
       <StaggerBlock index={1}>
         <section className="bg-surface border border-line rounded-xl p-4 sm:p-6 space-y-3">
         <div className="flex items-center gap-2 pb-2 border-b border-line">
-          <Gauge className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />
+          <Gauge className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
           <h2 className="text-card font-bold text-ink">
             {TEXTOS.comoFunciona.confiableTitulo}
           </h2>
         </div>
 
-        <div className="p-4 rounded-xl bg-brand-soft border border-brand space-y-2">
-          <p className="text-card font-bold text-brand">
+        <div className="p-4 rounded-xl bg-brand-soft border border-brand-ink space-y-2">
+          <p className="text-card font-bold text-brand-ink">
             {TEXTOS.comoFunciona.confiableMargen}
           </p>
           <p className="text-body text-ink">
@@ -176,7 +176,7 @@ export default function ModelTransparency() {
               {TEXTOS.comoFunciona.detallesTecnicosTitulo}
             </span>
             <ChevronDown
-              className={`w-5 h-5 text-brand shrink-0 chevron-rotate ${
+              className={`w-5 h-5 text-brand-ink shrink-0 chevron-rotate ${
                 showTechDetails ? 'is-open' : ''
               }`}
               aria-hidden="true"
@@ -205,7 +205,7 @@ export default function ModelTransparency() {
                   <div key={item.nombre} className="p-4 rounded-xl border border-line bg-bg space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-body font-bold text-ink">{item.nombre}</span>
-                      <span className="text-label font-bold text-brand shrink-0">({item.unidad})</span>
+                      <span className="text-label font-bold text-brand-ink shrink-0">({item.unidad})</span>
                     </div>
                     <p className="text-label text-ink">{item.porque}</p>
                     <p className="text-label text-ink-muted">{item.efecto}</p>
@@ -227,7 +227,7 @@ export default function ModelTransparency() {
                     {TEXTOS.comoFunciona.factores.map((item) => (
                       <tr key={item.nombre}>
                         <td className="py-3 px-3 font-bold text-ink">{item.nombre}</td>
-                        <td className="py-3 px-3 font-bold text-brand">{item.unidad}</td>
+                        <td className="py-3 px-3 font-bold text-brand-ink">{item.unidad}</td>
                         <td className="py-3 px-3">{item.porque}</td>
                         <td className="py-3 px-3">{item.efecto}</td>
                       </tr>
@@ -239,7 +239,7 @@ export default function ModelTransparency() {
 
             <div className="space-y-2 pt-2 border-t border-line">
               <div className="flex items-center gap-2 text-body font-bold text-ink">
-                <MapPin className="w-5 h-5 text-brand shrink-0" aria-hidden="true" />
+                <MapPin className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
                 <span>{TEXTOS.comoFunciona.lugaresTitulo}</span>
               </div>
               <p className="text-label text-ink-muted">
@@ -249,7 +249,7 @@ export default function ModelTransparency() {
                 {['Huancayo', 'Chupaca', 'Concepción', 'Jauja', 'Pilcomayo', 'Sicaya', 'San Jerónimo', 'El Tambo'].map((loc) => (
                   <span
                     key={loc}
-                    className="px-3 py-1 rounded-full text-label font-bold bg-brand-soft border border-line text-brand"
+                    className="px-3 py-1 rounded-full text-label font-bold bg-brand-soft border border-line text-brand-ink"
                   >
                     {loc}
                   </span>

@@ -43,7 +43,7 @@ export const RISK_DEFINITIONS = {
     borderToken: 'var(--risk-warn-solid)',
     textClass: 'text-risk-warn-text',
     kpiColor: 'risk-warn',
-    markerClass: 'bg-risk-warn-solid text-ink border-2 border-ink rounded-lg',
+    markerClass: 'bg-risk-warn-solid text-on-warn border-2 border-on-warn rounded-lg',
     innerRotate: '',
     description: 'Enfriamiento rápido al atardecer en las partes bajas del valle.',
     mitigationAction:

@@ -26,7 +26,7 @@ export default function MainLayout() {
   const navigate = useNavigate();
   const { demoState, exitDemo } = useStation();
   const { reducedMotion } = useMotionSettings();
-  const isMoreActive = ['/more', '/model', '/explorer'].includes(location.pathname);
+  const isMoreActive = ['/more', '/model', '/explorer', '/ajustes'].includes(location.pathname);
 
   const handleNavTransition = (e, targetPath) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -40,7 +40,11 @@ export default function MainLayout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-bg text-ink">
+    <div className="flex min-h-screen bg-bg text-ink qw-app-shell">
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido
+      </a>
+
       {/* Menú lateral solo en escritorio (>= 768 px) */}
       <Sidebar />
 
@@ -51,7 +55,7 @@ export default function MainLayout() {
           {demoState.active && (
             <div
               role="status"
-              className="w-full bg-brand text-surface border-b border-brand-hover px-4 py-2 md:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+              className="w-full bg-brand text-on-brand border-b border-brand-hover px-4 py-2 md:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
             >
               <div className="flex items-center gap-2 text-label font-bold">
                 <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -72,7 +76,7 @@ export default function MainLayout() {
           <Header />
         </div>
 
-        <main className="flex-1 bg-bg pb-24 md:pb-8 qw-main-view">
+        <main id="main-content" tabIndex={-1} className="flex-1 bg-bg pb-24 md:pb-8 qw-main-view focus:outline-none">
           <div key={location.pathname} className="page-crossfade">
             <Outlet />
           </div>
@@ -81,7 +85,7 @@ export default function MainLayout() {
         {/* Barra de navegación inferior fija en móvil (< 768 px), alto mínimo 56 px */}
         <nav
           aria-label={TEXTOS.nav.ariaMovil}
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-line px-2 py-1 grid grid-cols-4 gap-1"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-line px-2 py-1 flex flex-row gap-1 [&>*]:flex-1 qw-mobile-nav"
         >
           {MOBILE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -94,7 +98,7 @@ export default function MainLayout() {
                 className={({ isActive }) => {
                   const active = item.matchMore ? isMoreActive : isActive;
                   return `relative flex flex-col items-center justify-center min-h-14 px-1 py-1 rounded-lg interactive-press ${
-                    active ? 'text-brand font-bold' : 'text-ink-muted hover:text-ink font-normal'
+                    active ? 'text-brand-ink font-bold' : 'text-ink-muted hover:text-ink font-normal'
                   }`;
                 }}
               >
@@ -110,7 +114,7 @@ export default function MainLayout() {
                       )}
                       <Icon
                         className={`w-5 h-5 shrink-0 nav-mobile-icon ${
-                          active ? 'text-brand nav-mobile-icon-active' : 'text-ink-muted'
+                          active ? 'text-brand-ink nav-mobile-icon-active' : 'text-ink-muted'
                         }`}
                         aria-hidden="true"
                       />

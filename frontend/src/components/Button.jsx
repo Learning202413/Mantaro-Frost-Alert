@@ -14,11 +14,11 @@ export default function Button({
   className = ''
 }) {
   const baseStyles =
-    'inline-flex items-center justify-center font-bold rounded-lg min-h-11 min-w-11 interactive-press hover-lift disabled:bg-bg disabled:text-ink-muted disabled:border-line disabled:cursor-not-allowed cursor-pointer text-center';
+    'inline-flex items-center justify-center font-bold rounded-lg min-h-11 min-w-11 interactive-press hover-lift disabled:bg-bg disabled:text-ink-muted disabled:border-line-strong disabled:cursor-not-allowed cursor-pointer text-center';
 
   const variants = {
-    primary: 'bg-brand hover:bg-brand-hover text-surface border border-brand',
-    secondary: 'bg-surface hover:bg-brand-soft text-ink border border-line',
+    primary: 'bg-brand hover:bg-brand-hover text-on-brand border border-brand',
+    secondary: 'bg-surface hover:bg-brand-soft text-ink border border-line-strong',
     danger: 'bg-ink hover:bg-ink-muted text-surface border border-ink'
   };
 
