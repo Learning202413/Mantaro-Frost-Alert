@@ -112,7 +112,7 @@ export default function DownloadAppPage() {
     'Toca "Descargar".',
     'Si Android lo pide, permite instalar desde este navegador.',
     'Abre el archivo descargado y toca "Instalar".',
-    `Abre Qasa y activa los avisos de las ${HORA_6_PM}.`
+    `Abre Qasa y activa los avisos de las ${HORA_6_PM}`
   ];
 
   return (
@@ -281,34 +281,37 @@ export default function DownloadAppPage() {
 
       {/* Desplegable de datos técnicos */}
       <StaggerBlock index={4}>
-        <AccordionItem
-          isOpen={showTechnicalData}
-          onToggle={() => setShowTechnicalData((prev) => !prev)}
-          title="Datos técnicos"
-        >
-          <div className="pt-2 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <StatTile
-                label="Versión"
-                value={versionInfo?.version || '--'}
-              />
-              <StatTile
-                label="Fecha"
-                value={versionInfo?.date ? formatDateDDMMYYYY(versionInfo.date) : '--'}
-              />
-              <StatTile
-                label="Tamaño"
-                value={formattedSize}
-              />
-            </div>
-            <div className="p-3 rounded-lg bg-bg border border-line space-y-1">
-              <div className="text-label text-ink-muted">Huella SHA-256</div>
-              <div className="text-label font-bold text-ink break-all">
-                {versionInfo?.sha256 || 'No disponible aún'}
+        <section className="rounded-xl border border-line bg-surface p-4 sm:p-6">
+          <AccordionItem
+            isOpen={showTechnicalData}
+            onToggle={() => setShowTechnicalData((prev) => !prev)}
+            trigger={<span className="text-card font-bold text-ink">Datos técnicos</span>}
+            triggerClassName="w-full min-h-11 flex items-center justify-between gap-2 text-left rounded-lg px-2 py-1 hover:bg-brand-soft interactive-press cursor-pointer"
+          >
+            <div className="pt-3 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <StatTile
+                  label="Versión"
+                  value={versionInfo?.version || '--'}
+                />
+                <StatTile
+                  label="Fecha"
+                  value={versionInfo?.date ? formatDateDDMMYYYY(versionInfo.date) : '--'}
+                />
+                <StatTile
+                  label="Tamaño"
+                  value={formattedSize}
+                />
+              </div>
+              <div className="p-3 rounded-lg bg-bg border border-line space-y-1">
+                <div className="text-label text-ink-muted">Huella SHA-256</div>
+                <div className="text-label font-bold text-ink break-all">
+                  {versionInfo?.sha256 || 'No disponible aún'}
+                </div>
               </div>
             </div>
-          </div>
-        </AccordionItem>
+          </AccordionItem>
+        </section>
       </StaggerBlock>
     </PageContainer>
   );
