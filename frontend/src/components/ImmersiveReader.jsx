@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Loader2
 } from 'lucide-react';
+import SegmentedControl from '@/components/SegmentedControl';
 import { speechService } from '@/services/speech';
 import { useSettings } from '@/hooks/useSettings';
 import { useAnimatedPresence, useDialogFocus } from '@/hooks/useDialogLifecycle';
@@ -349,31 +350,14 @@ export default function ImmersiveReader({ isOpen, onClose, frases = [] }) {
             </div>
 
             {/* Selector de velocidad */}
-            <div
-              role="radiogroup"
-              aria-label="Velocidad de la voz"
-              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-bg border border-line-strong"
-            >
-              {RATE_OPTIONS.map((opt) => {
-                const active = settings.reader.rate === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => handleRateChange(opt.value)}
-                    className={`min-h-12 px-3 rounded-lg text-label font-bold interactive-press cursor-pointer ${
-                      active
-                        ? 'bg-brand text-on-brand'
-                        : 'text-ink hover:bg-brand-soft'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              ariaLabel="Velocidad de la voz"
+              options={RATE_OPTIONS}
+              value={settings.reader.rate}
+              onChange={handleRateChange}
+              gapClass="gap-1"
+              buttonClassName="min-h-12 px-3"
+            />
           </div>
         </footer>
       </div>

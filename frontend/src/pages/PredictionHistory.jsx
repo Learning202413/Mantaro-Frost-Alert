@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/PageContainer';
 import PredictionTable from '../components/PredictionTable';
 import Button from '../components/Button';
-import FormMessage from '../components/FormMessage';
-import StaggerBlock from '../components/StaggerBlock';
+import FormMessage from '@/components/FormMessage';
+import StaggerBlock from '@/components/StaggerBlock';
+import StatusBadge from '@/components/StatusBadge';
 import { useStation } from '../context/StationContext';
 import { frostPredictionService } from '../services/frostPredictionService';
 import { RISK_DEFINITIONS } from '../constants/riskThresholds';
@@ -188,18 +189,21 @@ export default function PredictionHistory() {
               )}
             </p>
             <div className="flex flex-wrap items-center gap-2 text-label">
-              <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border font-bold ${RISK_DEFINITIONS.SEVERE.badgeClass}`}>
-                <RISK_DEFINITIONS.SEVERE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{summary30Days.red} {RISK_DEFINITIONS.SEVERE.label}</span>
-              </span>
-              <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border font-bold ${RISK_DEFINITIONS.PREVENTIVE.badgeClass}`}>
-                <RISK_DEFINITIONS.PREVENTIVE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{summary30Days.yellow} {RISK_DEFINITIONS.PREVENTIVE.label}</span>
-              </span>
-              <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full border font-bold ${RISK_DEFINITIONS.SAFE.badgeClass}`}>
-                <RISK_DEFINITIONS.SAFE.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{summary30Days.green} {RISK_DEFINITIONS.SAFE.label}</span>
-              </span>
+              <StatusBadge
+                level="RED"
+                gapClass="gap-1"
+                label={`${summary30Days.red} ${RISK_DEFINITIONS.SEVERE.label}`}
+              />
+              <StatusBadge
+                level="YELLOW"
+                gapClass="gap-1"
+                label={`${summary30Days.yellow} ${RISK_DEFINITIONS.PREVENTIVE.label}`}
+              />
+              <StatusBadge
+                level="GREEN"
+                gapClass="gap-1"
+                label={`${summary30Days.green} ${RISK_DEFINITIONS.SAFE.label}`}
+              />
             </div>
           </section>
         </StaggerBlock>

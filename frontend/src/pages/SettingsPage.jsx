@@ -10,12 +10,14 @@ import {
   VolumeX,
   AlertTriangle
 } from 'lucide-react';
-import PageContainer from '../components/PageContainer';
-import Button from '../components/Button';
-import StaggerBlock from '../components/StaggerBlock';
-import MotionPreferenceToggle from '../components/MotionPreferenceToggle';
-import { useSettings } from '../hooks/useSettings';
-import { speechService } from '../services/speech';
+import PageContainer from '@/components/PageContainer';
+import Button from '@/components/Button';
+import StaggerBlock from '@/components/StaggerBlock';
+import SegmentedControl from '@/components/SegmentedControl';
+import SwitchControl from '@/components/SwitchControl';
+import MotionPreferenceToggle from '@/components/MotionPreferenceToggle';
+import { useSettings } from '@/hooks/useSettings';
+import { speechService } from '@/services/speech';
 
 const THEME_OPTIONS = [
   { value: 'light', label: 'Claro', icon: Sun },
@@ -40,38 +42,6 @@ const SIZE_OPTIONS = [
   { value: 'xlarge', label: 'Muy grande', sample: '36 px' }
 ];
 
-function SegmentedControl({ ariaLabel, options, value, onChange, columnsClass = 'grid-cols-3' }) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={ariaLabel}
-      className={`grid ${columnsClass} gap-2 p-1 rounded-xl bg-bg border border-line-strong`}
-    >
-      {options.map((opt) => {
-        const active = value === opt.value;
-        const IconComp = opt.icon;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(opt.value)}
-            className={`min-h-11 px-3 py-2 rounded-lg text-label font-bold inline-flex items-center justify-center gap-2 interactive-press cursor-pointer ${
-              active
-                ? 'bg-brand text-on-brand'
-                : 'text-ink hover:bg-brand-soft'
-            }`}
-          >
-            {IconComp && <IconComp className="w-4 h-4 shrink-0" aria-hidden="true" />}
-            <span>{opt.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function SettingSwitch({ id, label, description, checked, onToggle }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-2">
@@ -82,31 +52,7 @@ function SettingSwitch({ id, label, description, checked, onToggle }) {
         {description && <p className="text-label text-ink-muted">{description}</p>}
       </div>
 
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby={id}
-        onClick={onToggle}
-        className="min-h-11 px-3 py-2 rounded-lg border border-line-strong bg-bg hover:bg-brand-soft inline-flex items-center justify-between sm:justify-center gap-3 self-start sm:self-auto shrink-0 interactive-press cursor-pointer"
-      >
-        <span className="text-label font-bold text-ink">
-          {checked ? 'Activado' : 'Desactivado'}
-        </span>
-        <span
-          aria-hidden="true"
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
-            checked ? 'bg-brand border-brand' : 'bg-surface border-line-strong'
-          }`}
-        >
-          <span
-            style={{ transitionDuration: 'var(--dur-fast)' }}
-            className={`inline-block h-4 w-4 rounded-full transition-transform ${
-              checked ? 'translate-x-5 bg-on-brand' : 'translate-x-1 bg-ink-muted'
-            }`}
-          />
-        </span>
-      </button>
+      <SwitchControl checked={checked} onToggle={onToggle} labelledBy={id} />
     </div>
   );
 }

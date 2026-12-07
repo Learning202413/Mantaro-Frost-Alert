@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import PageContainer from '../components/PageContainer';
-import QueSignifica from '../components/QueSignifica';
-import StaggerBlock from '../components/StaggerBlock';
+import QueSignifica from '@/components/QueSignifica';
+import StaggerBlock from '@/components/StaggerBlock';
+import AccordionItem from '@/components/Accordion';
 import {
   FROST_RISK_THRESHOLDS,
   RISK_DEFINITIONS
@@ -13,7 +14,6 @@ import {
   Clock,
   ThermometerSnowflake,
   ShieldCheck,
-  ChevronDown,
   Gauge,
   MapPin
 } from 'lucide-react';
@@ -166,25 +166,17 @@ export default function ModelTransparency() {
       {/* 5. Desplegable "Detalles técnicos" (cerrado por defecto) */}
       <StaggerBlock index={4}>
         <section className="bg-surface border border-line rounded-xl overflow-hidden">
-          <button
-            type="button"
-            aria-expanded={showTechDetails}
-            onClick={() => setShowTechDetails((prev) => !prev)}
-            className="w-full min-h-11 p-4 sm:p-6 flex items-center justify-between gap-2 text-left hover:bg-brand-soft interactive-press cursor-pointer"
+          <AccordionItem
+            isOpen={showTechDetails}
+            onToggle={() => setShowTechDetails((prev) => !prev)}
+            triggerClassName="w-full min-h-11 p-4 sm:p-6 flex items-center justify-between gap-2 text-left hover:bg-brand-soft interactive-press cursor-pointer"
+            chevronClassName="w-5 h-5 text-brand-ink shrink-0"
+            trigger={
+              <span className="text-card font-bold text-ink">
+                {TEXTOS.comoFunciona.detallesTecnicosTitulo}
+              </span>
+            }
           >
-            <span className="text-card font-bold text-ink">
-              {TEXTOS.comoFunciona.detallesTecnicosTitulo}
-            </span>
-            <ChevronDown
-              className={`w-5 h-5 text-brand-ink shrink-0 chevron-rotate ${
-                showTechDetails ? 'is-open' : ''
-              }`}
-              aria-hidden="true"
-            />
-          </button>
-
-          <div className={`accordion-panel ${showTechDetails ? 'is-open' : ''}`}>
-            <div className="accordion-inner">
               <div className="p-4 sm:p-6 pt-0 border-t border-line space-y-4">
             <div className="pt-4 space-y-2">
               <h3 className="text-body font-bold text-ink">
@@ -256,9 +248,8 @@ export default function ModelTransparency() {
                 ))}
               </div>
             </div>
-          </div>
             </div>
-          </div>
+          </AccordionItem>
         </section>
       </StaggerBlock>
     </PageContainer>

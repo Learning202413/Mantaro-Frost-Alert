@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import StatusBadge from './StatusBadge';
-import Button from './Button';
-import StaggerBlock from './StaggerBlock';
+import StatusBadge from '@/components/StatusBadge';
+import Button from '@/components/Button';
+import StaggerBlock from '@/components/StaggerBlock';
+import { AccordionPanel } from '@/components/Accordion';
+import StatTile from '@/components/StatTile';
 import { useMotionSettings } from '../utils/motion';
 import { Inbox, ChevronDown, Trash2, MapPin, Sun } from 'lucide-react';
 import { getRiskFromTemp } from '../constants/riskThresholds';
@@ -189,50 +191,38 @@ export default function PredictionTable({
             )}
 
             {/* Datos técnicos ocultos dentro de "Ver más" */}
-            <div className={`accordion-panel ${isExpanded ? 'is-open' : ''}`}>
-              <div className="accordion-inner">
-                <div className="pt-3 border-t border-line space-y-2 text-label">
-                  <div className="font-bold text-ink">
-                    {TEXTOS.historial.datosTecnicosCard}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="p-2 rounded-lg bg-bg border border-line">
-                      <span className="text-ink-muted block">ID</span>
-                      <span className="font-bold text-ink">#{id ?? '-'}</span>
-                    </div>
-                    <div className="p-2 rounded-lg bg-bg border border-line">
-                      <span className="text-ink-muted block">Corte / Diana</span>
-                      <span className="font-bold text-ink">
-                        {formatDateDDMMYYYY(cutoff)} → {formatDateDDMMYYYY(target)}
-                      </span>
-                    </div>
-                    <div className="p-2 rounded-lg bg-bg border border-line">
-                      <span className="text-ink-muted block">TT 18h / HR 18h</span>
-                      <span className="font-bold text-ink">
-                        {formatTemp(tt18, 1)} · {formatHumidity(hr18, 0)}
-                      </span>
-                    </div>
-                    <div className="p-2 rounded-lg bg-bg border border-line">
-                      <span className="text-ink-muted block">PP 18h / FF 18h</span>
-                      <span className="font-bold text-ink">
-                        {formatPressure(pp18, 1)} · {formatWind(ff18, 1)}
-                      </span>
-                    </div>
-                    <div className="p-2 rounded-lg bg-bg border border-line col-span-2">
-                      <span className="text-ink-muted block">Base Ridge / Residual RF</span>
-                      <span className="font-bold text-ink">
-                        {baseRidge !== undefined ? formatTemp(baseRidge, 2) : '--'} / {residualRf !== undefined ? formatTemp(residualRf, 2) : '--'}
-                      </span>
-                    </div>
-                  </div>
-                  {p.notes && (
-                    <p className="text-ink-muted">
-                      <strong>Notas:</strong> {p.notes}
-                    </p>
-                  )}
+            <AccordionPanel isOpen={isExpanded}>
+              <div className="pt-3 border-t border-line space-y-2 text-label">
+                <div className="font-bold text-ink">
+                  {TEXTOS.historial.datosTecnicosCard}
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <StatTile label="ID" value={`#${id ?? '-'}`} />
+                  <StatTile
+                    label="Corte / Diana"
+                    value={`${formatDateDDMMYYYY(cutoff)} → ${formatDateDDMMYYYY(target)}`}
+                  />
+                  <StatTile
+                    label="TT 18h / HR 18h"
+                    value={`${formatTemp(tt18, 1)} · ${formatHumidity(hr18, 0)}`}
+                  />
+                  <StatTile
+                    label="PP 18h / FF 18h"
+                    value={`${formatPressure(pp18, 1)} · ${formatWind(ff18, 1)}`}
+                  />
+                  <StatTile
+                    label="Base Ridge / Residual RF"
+                    value={`${baseRidge !== undefined ? formatTemp(baseRidge, 2) : '--'} / ${residualRf !== undefined ? formatTemp(residualRf, 2) : '--'}`}
+                    className="col-span-2"
+                  />
+                </div>
+                {p.notes && (
+                  <p className="text-ink-muted">
+                    <strong>Notas:</strong> {p.notes}
+                  </p>
+                )}
               </div>
-            </div>
+            </AccordionPanel>
                 </article>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { TEXTOS } from '../i18n/textos.es';
+import { AccordionPanel } from '@/components/Accordion';
+import { TEXTOS } from '@/i18n/textos.es';
 
 /**
  * Componente reutilizable "¿Qué significa?"
@@ -31,17 +32,15 @@ export default function QueSignifica({ term, title, text, showTerm = false, clas
         </span>
       </button>
 
-      <div className={`accordion-panel w-full ${open ? 'is-open' : ''}`}>
-        <div className="accordion-inner">
-          <div
-            role="note"
-            className="p-3 rounded-lg bg-brand-soft border border-line text-label text-ink max-w-sm"
-          >
-            <span className="font-bold text-brand-ink">{resolvedTitle}: </span>
-            <span>{resolvedText}</span>
-          </div>
+      <AccordionPanel isOpen={open} className="w-full">
+        <div
+          role="note"
+          className="p-3 rounded-lg bg-brand-soft border border-line text-label text-ink max-w-sm"
+        >
+          <span className="font-bold text-brand-ink">{resolvedTitle}: </span>
+          <span>{resolvedText}</span>
         </div>
-      </div>
+      </AccordionPanel>
     </div>
   );
 }
