@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
-import 'leaflet/dist/leaflet.css';
 
 import PageContainer from '@/components/PageContainer';
 import KpiCard from '@/components/KpiCard';
 import Button from '@/components/Button';
 import StaggerBlock from '@/components/StaggerBlock';
 import MapLegend from '@/components/map/MapLegend';
-import CorridorLeafletMap from '@/components/map/CorridorLeafletMap';
 import { TILE_LAYERS } from '@/config/mapLayers';
+
+const CorridorLeafletMap = lazy(() => import('@/components/map/CorridorLeafletMap'));
 import ZoneStationGrid from '@/components/map/ZoneStationGrid';
 import SelectedStationCard from '@/components/map/SelectedStationCard';
 import { useStation } from '@/context/StationContext';
@@ -212,15 +212,24 @@ export default function MantaroMapPage() {
         >
           <MapLegend />
 
-          <CorridorLeafletMap
-            tileLayerKey={tileLayerKey}
-            hand={settings.hand}
-            reducedMotion={reducedMotion}
-            selectedZone={selectedZone}
-            stationWeather={stationWeather}
-            markersEntered={markersEntered}
-            onSelectZone={setSelectedZoneId}
-          />
+          <Suspense
+            fallback={
+              <div
+                aria-label="Cargando mapa"
+                className="w-full h-[300px] sm:h-[360px] lg:h-[400px] bg-bg skeleton-pulse"
+              />
+            }
+          >
+            <CorridorLeafletMap
+              tileLayerKey={tileLayerKey}
+              hand={settings.hand}
+              reducedMotion={reducedMotion}
+              selectedZone={selectedZone}
+              stationWeather={stationWeather}
+              markersEntered={markersEntered}
+              onSelectZone={setSelectedZoneId}
+            />
+          </Suspense>
 
           <ZoneStationGrid
             selectedZoneId={selectedZone.id}

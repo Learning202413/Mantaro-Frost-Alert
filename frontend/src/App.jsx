@@ -1,17 +1,18 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { StationProvider } from './context/StationContext';
 import { SettingsProvider } from './context/SettingsContext';
 import { PwaProvider } from './context/PwaContext';
 import MainLayout from './layouts/MainLayout';
-import MantaroMapPage from './pages/MantaroMapPage';
-import PredictEvening from './pages/PredictEvening';
-import PredictionHistory from './pages/PredictionHistory';
-import StationDataExplorer from './pages/StationDataExplorer';
-import ModelTransparency from './pages/ModelTransparency';
-import MorePage from './pages/MorePage';
-import SettingsPage from './pages/SettingsPage';
-import DownloadAppPage from './pages/DownloadAppPage';
+
+const MantaroMapPage = lazy(() => import('./pages/MantaroMapPage'));
+const PredictEvening = lazy(() => import('./pages/PredictEvening'));
+const PredictionHistory = lazy(() => import('./pages/PredictionHistory'));
+const StationDataExplorer = lazy(() => import('./pages/StationDataExplorer'));
+const ModelTransparency = lazy(() => import('./pages/ModelTransparency'));
+const MorePage = lazy(() => import('./pages/MorePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const DownloadAppPage = lazy(() => import('./pages/DownloadAppPage'));
 
 export default function App() {
   return (

@@ -1,6 +1,7 @@
 /**
  * Base API client configuration with automatic backend-to-VPS fallback resilience.
  */
+import { fetchWithTimeout } from '@/utils/network';
 
 const BACKEND_URL = (import.meta.env.VITE_BACKEND_URL || 'https://heladas-api.astrazynk.pp.ua').replace(/\/+$/, '');
 const VPS_URL = (import.meta.env.VITE_VPS_URL || 'https://heladas-api.astrazynk.pp.ua').replace(/\/+$/, '');
@@ -59,18 +60,17 @@ export async function request(endpoint, options = {}) {
 
   try {
     // 1. First attempt: C# ASP.NET Core Clean Architecture Backend
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-    const backendResponse = await fetch(`${BACKEND_URL}${endpoint}`, {
-      ...options,
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
-      }
-    });
-    clearTimeout(timeoutId);
+    const backendResponse = await fetchWithTimeout(
+      `${BACKEND_URL}${endpoint}`,
+      {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(options.headers || {})
+        }
+      },
+      4000
+    );
 
     if (backendResponse.ok) {
       if (backendResponse.status === 204) return null;
@@ -138,7 +138,7 @@ export async function request(endpoint, options = {}) {
 
   if (isHealth) {
     try {
-      const vpsRes = await fetch(`${VPS_URL}/health`, { signal: AbortSignal.timeout(4000) });
+      const vpsRes = await fetchWithTimeout(`${VPS_URL}/health`, {}, 4000);
       if (vpsRes.ok) {
         const vpsData = await vpsRes.json();
         return {

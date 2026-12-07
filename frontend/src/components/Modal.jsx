@@ -43,7 +43,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`w-full max-h-[92dvh] sm:w-[min(640px,calc(100%-32px))] lg:w-[min(920px,calc(100%-48px))] sm:max-h-[calc(100dvh-48px)] flex flex-col overflow-hidden bg-surface border border-line border-b-0 sm:border-b rounded-t-2xl sm:rounded-xl text-left ${
+        className={`w-full qw-modal-dialog sm:w-[min(640px,calc(100%-32px))] lg:w-[min(920px,calc(100%-48px))] flex flex-col overflow-hidden bg-surface border border-line border-b-0 sm:border-b rounded-t-2xl sm:rounded-xl text-left ${
           isExiting ? 'modal-panel-exit' : 'modal-panel-enter'
         }`}
       >

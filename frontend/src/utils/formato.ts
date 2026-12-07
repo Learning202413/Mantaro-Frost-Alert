@@ -7,6 +7,13 @@ export const NBSP = '\u00A0';
 
 const PERU_TZ = 'America/Lima';
 
+const PERU_TIME_12H_FMT = new Intl.DateTimeFormat('es-PE', {
+  timeZone: PERU_TZ,
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true
+});
+
 /**
  * Formatea una hora fija (ej. 6, 0, 'pm' -> "6:00\u00A0p.\u00A0m." o 6, null, 'pm' -> "6\u00A0p.\u00A0m.").
  */
@@ -41,12 +48,7 @@ export function formatearHora12Peru(fecha: Date | string | number = new Date()):
   const d = fecha instanceof Date ? fecha : new Date(fecha);
   if (isNaN(d.getTime())) return '--';
 
-  const parts = new Intl.DateTimeFormat('es-PE', {
-    timeZone: PERU_TZ,
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  }).formatToParts(d);
+  const parts = PERU_TIME_12H_FMT.formatToParts(d);
 
   const hour = parts.find((p) => p.type === 'hour')?.value || '';
   const minute = parts.find((p) => p.type === 'minute')?.value || '';

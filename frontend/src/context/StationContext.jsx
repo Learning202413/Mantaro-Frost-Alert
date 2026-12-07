@@ -108,7 +108,10 @@ export function StationProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    refreshCorridorWeather();
+    const timerId = setTimeout(() => {
+      refreshCorridorWeather();
+    }, 0);
+    return () => clearTimeout(timerId);
   }, [refreshCorridorWeather]);
 
   const activateDemo = useCallback(async (preset) => {

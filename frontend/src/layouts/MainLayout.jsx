@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
@@ -68,7 +68,19 @@ export default function MainLayout() {
 
         <main id="main-content" tabIndex={-1} className="flex-1 bg-bg pb-24 md:pb-8 qw-main-view focus:outline-none">
           <div key={location.pathname} className="page-crossfade">
-            <Outlet />
+            <Suspense
+              fallback={
+                <div
+                  aria-label="Cargando pantalla"
+                  className="w-full max-w-6xl mx-auto px-4 md:px-6 pt-6 space-y-4"
+                >
+                  <div className="h-8 w-48 rounded-lg bg-surface border border-line skeleton-pulse" />
+                  <div className="h-32 w-full rounded-xl bg-surface border border-line skeleton-pulse" />
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </div>
         </main>
 

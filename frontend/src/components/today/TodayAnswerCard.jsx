@@ -19,7 +19,7 @@ export default function TodayAnswerCard({
   periodSmallLabel,
   dataOriginPill,
   displayedTmin,
-  dividerColor,
+  dividerToken,
   readerEnabled,
   isDawnActive,
   onOpenReader
@@ -46,15 +46,13 @@ export default function TodayAnswerCard({
       <StaggerBlock index={0} className="space-y-2">
         <section
           key={`answer-${selectedZoneId}-${activeRisk.code}`}
+          style={{ '--qw-divider-token': dividerToken }}
           className={`rounded-xl border-2 p-4 sm:p-6 space-y-3 sm:space-y-4 ${activeRisk.badgeClass} ${
             activeRisk.code === 'SEVERE' ? 'frost-card-pulse' : ''
           }`}
         >
           {/* Fila superior: icono + etiqueta/riesgo a la izquierda, píldora de origen a la derecha */}
-          <div
-            className="flex flex-wrap items-start sm:items-center justify-between gap-2 sm:gap-3 pb-3 sm:pb-4 border-b"
-            style={{ borderColor: dividerColor }}
-          >
+          <div className="flex flex-wrap items-start sm:items-center justify-between gap-2 sm:gap-3 pb-3 sm:pb-4 border-b qw-answer-divider">
             <div className="flex items-center gap-3">
               <AnimatedStatusIcon
                 key={`${selectedZoneId}-${activeRisk.code}`}
@@ -87,10 +85,7 @@ export default function TodayAnswerCard({
           {/* Fila inferior: 3 celdas (1.2fr 1fr 1fr en >=640px; temperatura arriba y 2 columnas abajo en móvil) */}
           <div className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_1fr] items-stretch">
             {/* a) Mínima esperada */}
-            <div
-              className="col-span-2 sm:col-span-1 pb-2 sm:pb-0 sm:pr-4 border-b sm:border-b-0 sm:border-r flex flex-col justify-between gap-1 sm:gap-2"
-              style={{ borderColor: dividerColor }}
-            >
+            <div className="col-span-2 sm:col-span-1 pb-2 sm:pb-0 sm:pr-4 border-b sm:border-b-0 sm:border-r qw-answer-divider flex flex-col justify-between gap-1 sm:gap-2">
               <span className="text-label">{TEXTOS.hoy.minimaEsperadaLabel}</span>
               <div
                 className="text-temp font-bold"
@@ -101,10 +96,7 @@ export default function TodayAnswerCard({
             </div>
 
             {/* b) Hora más fría */}
-            <div
-              className="pt-2 sm:pt-0 pr-3 sm:px-4 border-r flex flex-col justify-between gap-1 sm:gap-2"
-              style={{ borderColor: dividerColor }}
-            >
+            <div className="pt-2 sm:pt-0 pr-3 sm:px-4 border-r qw-answer-divider flex flex-col justify-between gap-1 sm:gap-2">
               <span className="text-label">{TEXTOS.hoy.horaMasFriaLabel}</span>
               <div className="text-page font-bold">
                 {TEXTOS.app.horaMinimaAmanecer}
@@ -121,10 +113,7 @@ export default function TodayAnswerCard({
           </div>
 
           {readerEnabled && (
-            <div
-              className="pt-3 border-t flex flex-wrap items-center justify-end gap-2 qw-action-group"
-              style={{ borderColor: dividerColor }}
-            >
+            <div className="pt-3 border-t qw-answer-divider flex flex-wrap items-center justify-end gap-2 qw-action-group">
               <button
                 type="button"
                 onClick={onOpenReader}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense, lazy } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Clock,
@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import PageContainer from '@/components/PageContainer';
 import Button from '@/components/Button';
-import ImmersiveReader from '@/components/ImmersiveReader';
 import StaggerBlock from '@/components/StaggerBlock';
 import ZonePickerPopover from '@/components/today/ZonePickerPopover';
 import TodayLoadingSkeleton from '@/components/today/TodayLoadingSkeleton';
@@ -19,6 +18,8 @@ import TodayActionsAndReasons from '@/components/today/TodayActionsAndReasons';
 import TodayDetailsModal from '@/components/today/TodayDetailsModal';
 import TodayDownloadCard from '@/components/today/TodayDownloadCard';
 import { copyTextToClipboard } from '@/utils/clipboard';
+
+const ImmersiveReader = lazy(() => import('@/components/ImmersiveReader'));
 import { useStation } from '@/context/StationContext';
 import { useSettings } from '@/hooks/useSettings';
 import { useMotionSettings, useCountUpTemp } from '@/utils/motion';
@@ -65,6 +66,7 @@ export default function PredictEvening() {
   const [expandedRecId, setExpandedRecId] = useState(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showReaderModal, setShowReaderModal] = useState(false);
+  const [hasLoadedReader, setHasLoadedReader] = useState(false);
   const [showEarlyEstimate, setShowEarlyEstimate] = useState(false);
   const [copied, setCopied] = useState(false);
   const { settings } = useSettings();
@@ -367,9 +369,16 @@ export default function PredictEvening() {
     triggerKey: `${selectedZoneId}`
   });
 
-  const dividerColor = activeRisk
-    ? `color-mix(in srgb, ${activeRisk.borderToken} 28%, transparent)`
-    : 'var(--color-border)';
+  const dividerToken = activeRisk?.borderToken || 'var(--color-border)';
+
+  const openDetailsModal = () => {
+    setShowDetailsModal(true);
+  };
+
+  const openReaderModal = () => {
+    setHasLoadedReader(true);
+    setShowReaderModal(true);
+  };
 
   return (
     <PageContainer
@@ -469,7 +478,7 @@ export default function PredictEvening() {
                       variant="secondary"
                       size="sm"
                       icon={Volume2}
-                      onClick={() => setShowReaderModal(true)}
+                      onClick={openReaderModal}
                     >
                       {TEXTOS.acciones.escuchar}
                     </Button>
@@ -478,7 +487,7 @@ export default function PredictEvening() {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => setShowDetailsModal(true)}
+                    onClick={openDetailsModal}
                   >
                     {TEXTOS.acciones.verDetallesPronostico}
                   </Button>
@@ -504,10 +513,10 @@ export default function PredictEvening() {
             periodSmallLabel={periodSmallLabel}
             dataOriginPill={dataOriginPill}
             displayedTmin={displayedTmin}
-            dividerColor={dividerColor}
+            dividerToken={dividerToken}
             readerEnabled={settings.reader.enabled}
             isDawnActive={isDawnActive}
-            onOpenReader={() => setShowReaderModal(true)}
+            onOpenReader={openReaderModal}
           />
 
           <TodayActionsAndReasons
@@ -519,7 +528,7 @@ export default function PredictEvening() {
             showWhy={showWhy}
             onToggleWhy={() => setShowWhy((prev) => !prev)}
             activeInputs={activeInputs}
-            onOpenDetails={() => setShowDetailsModal(true)}
+            onOpenDetails={openDetailsModal}
           />
         </div>
       ) : (
@@ -555,18 +564,22 @@ export default function PredictEvening() {
         copied={copied}
         readerEnabled={settings.reader.enabled}
         onCopySummary={handleCopySummary}
-        onOpenReader={() => setShowReaderModal(true)}
+        onOpenReader={openReaderModal}
         onGoToExplorer={() => {
           setShowDetailsModal(false);
           navigate('/explorer');
         }}
       />
 
-      <ImmersiveReader
-        isOpen={showReaderModal}
-        onClose={() => setShowReaderModal(false)}
-        frases={readerPhrases}
-      />
+      {hasLoadedReader && (
+        <Suspense fallback={null}>
+          <ImmersiveReader
+            isOpen={showReaderModal}
+            onClose={() => setShowReaderModal(false)}
+            frases={readerPhrases}
+          />
+        </Suspense>
+      )}
     </PageContainer>
   );
 }

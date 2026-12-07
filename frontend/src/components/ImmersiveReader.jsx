@@ -190,7 +190,7 @@ export default function ImmersiveReader({ isOpen, onClose, frases = [] }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="immersive-reader-title"
-        className={`w-full h-[100dvh] sm:h-auto sm:max-h-[calc(100dvh-48px)] sm:w-[min(720px,calc(100%-32px))] flex flex-col overflow-hidden bg-surface border border-line sm:rounded-xl text-left ${
+        className={`w-full qw-reader-dialog sm:w-[min(720px,calc(100%-32px))] flex flex-col overflow-hidden bg-surface border border-line sm:rounded-xl text-left ${
           isExiting ? 'modal-panel-exit' : 'modal-panel-enter'
         }`}
       >

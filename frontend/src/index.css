@@ -143,6 +143,7 @@ html[data-theme="dark"] [data-tile-layer="topo"] .leaflet-tile-pane {
 }
 
 .leaflet-container .leaflet-control-attribution {
+  background-color: var(--color-surface);
   background-color: color-mix(in srgb, var(--color-surface) 90%, transparent);
   color: var(--color-text-muted);
 }
@@ -171,6 +172,37 @@ html[data-theme="dark"] [data-tile-layer="topo"] .leaflet-tile-pane {
 .modal-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border) transparent;
+}
+
+/* Fallbacks Chrome 90 para viewport dvh y color-mix */
+.qw-modal-dialog {
+  max-height: 92vh;
+  max-height: 92dvh;
+}
+
+@media (min-width: 640px) {
+  .qw-modal-dialog {
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+  }
+}
+
+.qw-reader-dialog {
+  height: 100vh;
+  height: 100dvh;
+}
+
+@media (min-width: 640px) {
+  .qw-reader-dialog {
+    height: auto;
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+  }
+}
+
+.qw-answer-divider {
+  border-color: var(--color-border);
+  border-color: color-mix(in srgb, var(--qw-divider-token, var(--color-border)) 28%, transparent);
 }
 
 /* ==========================================================================

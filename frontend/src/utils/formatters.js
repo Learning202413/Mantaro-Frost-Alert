@@ -22,6 +22,34 @@ import {
 
 const PERU_TZ = 'America/Lima';
 
+const PERU_ISO_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: PERU_TZ,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+
+const PERU_HOUR_MINUTE_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: PERU_TZ,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23'
+});
+
+const PERU_SHORT_DATE_FMT = new Intl.DateTimeFormat('es-PE', {
+  timeZone: PERU_TZ,
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short'
+});
+
+const PERU_DDMMYYYY_FMT = new Intl.DateTimeFormat('es-PE', {
+  timeZone: PERU_TZ,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric'
+});
+
 export const formatDecimal = formatearDecimal;
 export const formatTemp = formatearTemp;
 export const formatHumidity = formatearHumedad;
@@ -39,12 +67,7 @@ export { NBSP, HORA_6_PM };
 export function getTodayPeruISO(dateInput = new Date()) {
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: PERU_TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(d);
+  return PERU_ISO_DATE_FMT.format(d);
 }
 
 /**
@@ -52,12 +75,7 @@ export function getTodayPeruISO(dateInput = new Date()) {
  */
 export function getPeruHourMinute(dateInput = new Date()) {
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: PERU_TZ,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23'
-  }).formatToParts(d);
+  const parts = PERU_HOUR_MINUTE_FMT.formatToParts(d);
 
   const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
@@ -125,12 +143,7 @@ export function formatDateShort(dateInput = new Date()) {
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (isNaN(d.getTime())) return '--';
 
-  const parts = new Intl.DateTimeFormat('es-PE', {
-    timeZone: PERU_TZ,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short'
-  }).formatToParts(d);
+  const parts = PERU_SHORT_DATE_FMT.formatToParts(d);
 
   const weekday = (parts.find((p) => p.type === 'weekday')?.value || '').replace(/\./g, '').toLowerCase();
   const day = parts.find((p) => p.type === 'day')?.value || '';
@@ -181,12 +194,7 @@ export function formatDateDDMMYYYY(dateInput) {
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (isNaN(d.getTime())) return String(dateInput);
 
-  const parts = new Intl.DateTimeFormat('es-PE', {
-    timeZone: PERU_TZ,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  }).formatToParts(d);
+  const parts = PERU_DDMMYYYY_FMT.formatToParts(d);
 
   const dd = parts.find((p) => p.type === 'day')?.value || '';
   const mm = parts.find((p) => p.type === 'month')?.value || '';

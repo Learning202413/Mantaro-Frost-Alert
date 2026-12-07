@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   MapContainer,
   TileLayer,

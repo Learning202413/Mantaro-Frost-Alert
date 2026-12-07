@@ -16,6 +16,7 @@ import { analyzeDewPointRisk } from '@/utils/meteorology';
 import { exportTechHistoryCsv } from '@/utils/csvExport';
 import { TEXTOS } from '@/i18n/textos.es';
 import { formatDateDDMMYYYY, getTodayPeruISO } from '@/utils/formatters';
+import { fetchWithTimeout } from '@/utils/network';
 
 function createInitialManualForm() {
   return {
@@ -94,9 +95,10 @@ export default function StationDataExplorer() {
 
     const startMeteo = performance.now();
     try {
-      const testRes = await fetch(
+      const testRes = await fetchWithTimeout(
         'https://api.open-meteo.com/v1/forecast?latitude=-12.04&longitude=-75.32&current_weather=true',
-        { signal: AbortSignal.timeout(3500) }
+        {},
+        3500
       );
       if (testRes.ok) {
         setLatency((prev) => ({ ...prev, openMeteo: Math.round(performance.now() - startMeteo) }));
