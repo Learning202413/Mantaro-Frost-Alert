@@ -3,6 +3,7 @@ import { getRiskFromLevel } from '@/constants/riskThresholds';
 
 export default function StatusBadge({
   level,
+  risk,
   size = 'md',
   showIcon = true,
   showThreshold = true,
@@ -11,8 +12,8 @@ export default function StatusBadge({
   paddingClass,
   className = ''
 }) {
-  const risk = getRiskFromLevel(level);
-  const IconComponent = risk.icon;
+  const resolvedRisk = risk || getRiskFromLevel(level);
+  const IconComponent = resolvedRisk.icon;
   const resolvedPadding =
     paddingClass ||
     (size === 'sm'
@@ -23,10 +24,10 @@ export default function StatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center ${gapClass} rounded-full border font-bold ${risk.badgeClass} ${resolvedPadding} ${className}`.trim()}
+      className={`inline-flex items-center ${gapClass} rounded-full border font-bold ${resolvedRisk.badgeClass} ${resolvedPadding} ${className}`.trim()}
     >
       {showIcon && <IconComponent className="w-4 h-4 shrink-0" aria-hidden="true" />}
-      <span>{label ?? (showThreshold ? risk.badgeLabel : risk.label)}</span>
+      <span>{label ?? (showThreshold ? resolvedRisk.badgeLabel : resolvedRisk.label)}</span>
     </span>
   );
 }

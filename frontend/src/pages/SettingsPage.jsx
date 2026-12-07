@@ -1,61 +1,14 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import {
-  Sun,
-  Moon,
-  Monitor,
-  Hand,
-  Volume2,
-  RotateCcw,
-  Check,
-  VolumeX,
-  AlertTriangle
-} from 'lucide-react';
+import { RotateCcw, Check } from 'lucide-react';
 import PageContainer from '@/components/PageContainer';
 import Button from '@/components/Button';
 import StaggerBlock from '@/components/StaggerBlock';
-import SegmentedControl from '@/components/SegmentedControl';
-import SwitchControl from '@/components/SwitchControl';
 import MotionPreferenceToggle from '@/components/MotionPreferenceToggle';
+import AppearanceSection from '@/components/settings/AppearanceSection';
+import HandednessSection from '@/components/settings/HandednessSection';
+import ReaderSettingsSection from '@/components/settings/ReaderSettingsSection';
 import { useSettings } from '@/hooks/useSettings';
 import { speechService } from '@/services/speech';
-
-const THEME_OPTIONS = [
-  { value: 'light', label: 'Claro', icon: Sun },
-  { value: 'dark', label: 'Oscuro', icon: Moon },
-  { value: 'auto', label: 'Automático', icon: Monitor }
-];
-
-const HAND_OPTIONS = [
-  { value: 'right', label: 'Diestro' },
-  { value: 'left', label: 'Zurdo' }
-];
-
-const RATE_OPTIONS = [
-  { value: 'slow', label: 'Lenta' },
-  { value: 'normal', label: 'Normal' },
-  { value: 'fast', label: 'Rápida' }
-];
-
-const SIZE_OPTIONS = [
-  { value: 'normal', label: 'Normal', sample: '20 px' },
-  { value: 'large', label: 'Grande', sample: '28 px' },
-  { value: 'xlarge', label: 'Muy grande', sample: '36 px' }
-];
-
-function SettingSwitch({ id, label, description, checked, onToggle }) {
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-2">
-      <div className="space-y-1">
-        <div id={id} className="text-body font-bold text-ink">
-          {label}
-        </div>
-        {description && <p className="text-label text-ink-muted">{description}</p>}
-      </div>
-
-      <SwitchControl checked={checked} onToggle={onToggle} labelledBy={id} />
-    </div>
-  );
-}
 
 export default function SettingsPage() {
   const { settings, resolvedTheme, updateSettings, updateReader, resetSettings } = useSettings();
@@ -130,200 +83,38 @@ export default function SettingsPage() {
     >
       {/* a) Apariencia */}
       <StaggerBlock index={0}>
-        <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
-          <div className="space-y-1">
-            <h2 className="text-card font-bold text-ink">Apariencia</h2>
-            <p className="text-label text-ink-muted">
-              Elige tema claro para el campo a pleno sol, oscuro para descansar la vista de noche o automático según tu celular.
-            </p>
-          </div>
-
-          <SegmentedControl
-            ariaLabel="Tema de la aplicación"
-            options={THEME_OPTIONS}
-            value={settings.theme}
-            onChange={(theme) => {
-              updateSettings({ theme });
-              notifySaved();
-            }}
-          />
-
-          <p className="text-label text-ink-muted">
-            Vista activa ahora:{' '}
-            <strong className="text-ink">
-              {resolvedTheme === 'dark' ? 'Tema oscuro' : 'Tema claro'}
-            </strong>
-          </p>
-        </section>
+        <AppearanceSection
+          theme={settings.theme}
+          resolvedTheme={resolvedTheme}
+          onChange={(theme) => {
+            updateSettings({ theme });
+            notifySaved();
+          }}
+        />
       </StaggerBlock>
 
       {/* b) Mano dominante */}
       <StaggerBlock index={1}>
-        <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Hand className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
-              <h2 className="text-card font-bold text-ink">Mano dominante</h2>
-            </div>
-            <p className="text-label text-ink-muted">
-              La barra de navegación se mueve al lado contrario
-            </p>
-          </div>
-
-          <SegmentedControl
-            ariaLabel="Mano dominante"
-            options={HAND_OPTIONS}
-            value={settings.hand}
-            columnsClass="grid-cols-2"
-            onChange={(hand) => {
-              updateSettings({ hand });
-              notifySaved();
-            }}
-          />
-
-          {/* Mini esquema visual de ubicación de barra y botones */}
-          <div
-            className="p-3 rounded-xl bg-bg border border-line flex items-center gap-4"
-            aria-hidden="true"
-          >
-            <div className="w-32 h-20 rounded-lg border border-line-strong bg-surface p-1.5 flex gap-1.5 shrink-0">
-              {settings.hand === 'left' ? (
-                <>
-                  <div className="flex-1 rounded bg-bg border border-line flex flex-col justify-between p-1">
-                    <div className="h-2 w-8 rounded bg-brand" />
-                    <div className="h-2 w-12 rounded bg-brand-soft" />
-                  </div>
-                  <div className="w-7 rounded bg-brand-soft border border-brand-ink flex flex-col items-center justify-center gap-1">
-                    <span className="w-3 h-1 rounded bg-brand" />
-                    <span className="w-3 h-1 rounded bg-brand" />
-                    <span className="w-3 h-1 rounded bg-brand" />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="w-7 rounded bg-brand-soft border border-brand-ink flex flex-col items-center justify-center gap-1">
-                    <span className="w-3 h-1 rounded bg-brand" />
-                    <span className="w-3 h-1 rounded bg-brand" />
-                    <span className="w-3 h-1 rounded bg-brand" />
-                  </div>
-                  <div className="flex-1 rounded bg-bg border border-line flex flex-col justify-between items-end p-1">
-                    <div className="h-2 w-8 rounded bg-brand" />
-                    <div className="h-2 w-12 rounded bg-brand-soft" />
-                  </div>
-                </>
-              )}
-            </div>
-            <div className="text-label text-ink-muted space-y-1">
-              <div className="font-bold text-ink">
-                {settings.hand === 'left' ? 'Modo zurdo activo' : 'Modo diestro activo'}
-              </div>
-              <p>
-                {settings.hand === 'left'
-                  ? 'Menú lateral a la derecha y botones principales y zoom alineados a la izquierda.'
-                  : 'Menú lateral a la izquierda y botones principales y zoom en posición estándar.'}
-              </p>
-            </div>
-          </div>
-        </section>
+        <HandednessSection
+          hand={settings.hand}
+          onChange={(hand) => {
+            updateSettings({ hand });
+            notifySaved();
+          }}
+        />
       </StaggerBlock>
 
       {/* c) Lector inmersivo */}
       <StaggerBlock index={2}>
-        <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Volume2 className="w-5 h-5 text-brand-ink shrink-0" aria-hidden="true" />
-              <h2 className="text-card font-bold text-ink">Lector inmersivo</h2>
-            </div>
-            <p className="text-label text-ink-muted">
-              Escucha el aviso de helada en voz alta con letra grande y frase resaltada.
-            </p>
-          </div>
-
-          <div className="divide-y divide-line">
-            <SettingSwitch
-              id="setting-reader-enabled"
-              label="Mostrar el botón Escuchar"
-              description="Muestra el botón para abrir el modo lectura en Hoy y en los detalles del aviso."
-              checked={settings.reader.enabled}
-              onToggle={() => {
-                updateReader({ enabled: !settings.reader.enabled });
-                notifySaved();
-              }}
-            />
-
-            <div className="py-3 space-y-2">
-              <div className="text-body font-bold text-ink">Velocidad de la voz</div>
-              <SegmentedControl
-                ariaLabel="Velocidad de la voz"
-                options={RATE_OPTIONS}
-                value={settings.reader.rate}
-                onChange={(rate) => {
-                  updateReader({ rate });
-                  notifySaved();
-                }}
-              />
-            </div>
-
-            <div className="py-3 space-y-2">
-              <div className="text-body font-bold text-ink">Tamaño del texto en modo lectura</div>
-              <SegmentedControl
-                ariaLabel="Tamaño del texto en modo lectura"
-                options={SIZE_OPTIONS}
-                value={settings.reader.size}
-                onChange={(size) => {
-                  updateReader({ size });
-                  notifySaved();
-                }}
-              />
-            </div>
-
-            <SettingSwitch
-              id="setting-reader-highlight"
-              label="Resaltar la frase que se lee"
-              description="Destaca la oración actual mientras avanza la lectura en voz alta."
-              checked={settings.reader.highlight}
-              onToggle={() => {
-                updateReader({ highlight: !settings.reader.highlight });
-                notifySaved();
-              }}
-            />
-          </div>
-
-          <div className="pt-2 flex flex-wrap items-center gap-3 qw-action-group">
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              icon={Volume2}
-              onClick={handleTestVoice}
-            >
-              {voiceTestState === 'speaking' ? 'Detener prueba' : 'Probar voz'}
-            </Button>
-          </div>
-
-          {voiceTestState === 'no-voice' && (
-            <div
-              role="status"
-              className="p-3 rounded-xl bg-bg border border-line-strong flex items-start gap-2 text-label text-ink"
-            >
-              <VolumeX className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" aria-hidden="true" />
-              <p>
-                Tu celular no tiene una voz en español instalada. Puedes instalarla en los ajustes de texto a voz del celular. Mientras tanto, puedes leer el aviso aquí.
-              </p>
-            </div>
-          )}
-
-          {voiceTestState === 'error' && (
-            <div
-              role="status"
-              className="p-3 rounded-xl bg-bg border border-line-strong flex items-start gap-2 text-label text-ink"
-            >
-              <AlertTriangle className="w-4 h-4 text-brand-ink shrink-0 mt-0.5" aria-hidden="true" />
-              <p>No se pudo reproducir la prueba de voz en este navegador.</p>
-            </div>
-          )}
-        </section>
+        <ReaderSettingsSection
+          reader={settings.reader}
+          voiceTestState={voiceTestState}
+          onUpdateReader={(patch) => {
+            updateReader(patch);
+            notifySaved();
+          }}
+          onTestVoice={handleTestVoice}
+        />
       </StaggerBlock>
 
       {/* d) Movimiento */}
